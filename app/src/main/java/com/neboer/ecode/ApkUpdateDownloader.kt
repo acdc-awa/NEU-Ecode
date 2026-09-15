@@ -37,6 +37,8 @@ class ApkUpdateDownloader(private val context: Context) {
     companion object {
         private const val TAG = "ApkUpdateDownloader"
         private const val UPDATE_DIR = "update"
+        private const val FILE_PREFIX = "Ecode-"
+        private const val APK_SUFFIX = ".apk"
         private const val PART_SUFFIX = ".part"
         private const val PROGRESS_INTERVAL_MS = 150L
 
@@ -45,11 +47,24 @@ class ApkUpdateDownloader(private val context: Context) {
 
         /** 正在下载的临时文件 */
         fun partialFile(context: Context, versionName: String): File =
-            File(updateDir(context), "Ecode-$versionName.apk$PART_SUFFIX")
+            File(updateDir(context), partName(versionName))
 
         /** 下载完成的安装包 */
         fun downloadedApk(context: Context, versionName: String): File =
-            File(updateDir(context), "Ecode-$versionName.apk")
+            File(updateDir(context), apkName(versionName))
+
+        private fun apkName(versionName: String): String = "$FILE_PREFIX$versionName$APK_SUFFIX"
+
+        private fun partName(versionName: String): String = apkName(versionName) + PART_SUFFIX
+
+        /** 从 "Ecode-版本.apk" 或 "Ecode-版本.apk.part" 反解出版本号,不是我们的文件则 null */
+        private fun versionOf(fileName: String): String? {
+            if (!fileName.startsWith(FILE_PREFIX)) return null
+            val version = fileName.removePrefix(FILE_PREFIX)
+                .removeSuffix(PART_SUFFIX)
+                .removeSuffix(APK_SUFFIX)
+            return version.takeIf { UpdateChecker.parseVersion(it) != null }
+        }
 
         /**
          * 清理不属于指定版本的残留安装包/临时文件(新版本发布后旧文件就没用了)。
@@ -59,12 +74,41 @@ class ApkUpdateDownloader(private val context: Context) {
             val files = updateDir(context).listFiles() ?: return
             for (f in files) {
                 val keep = versionName != null &&
-                    (f.name == "Ecode-$versionName.apk" || f.name == "Ecode-$versionName.apk$PART_SUFFIX")
-                if (!keep && f.name.startsWith("Ecode-")) {
+                    (f.name == apkName(versionName) || f.name == partName(versionName))
+                if (!keep && f.name.startsWith(FILE_PREFIX)) {
                     f.delete()
                     Log.i(TAG, "清理旧更新包: ${f.name}")
                 }
             }
+        }
+
+        /**
+         * 启动时清掉"已经装进手机里"的更新包。
+         *
+         * 装成功的那一刻删不了:系统提交安装前会先杀掉目标应用(我们要被顶上来的那份替换掉),
+         * 没有任何代码有机会跑;而"把包交给安装器就删"又会毁掉"进了安装流程又退出来、再点一次
+         * 复用本地包"这条路。所以退到更新之后的**第一次启动** —— 此时运行版本已经不新于那个包,
+         * 它彻底没用了。
+         *
+         * 判据是"不新于当前运行版本"而不是"等于":顺手把更早的残留一起收掉。正在待装的新版本包
+         * **新于**当前版本,永远不会被误删 —— 这也是"安装器还开着、应用却已被重启"那个场景的
+         * 安全边界。当前版本读不到时什么都不删。
+         */
+        fun cleanupInstalled(context: Context) {
+            val current = installedVersionName(context) ?: return
+            for (f in updateDir(context).listFiles() ?: return) {
+                val version = versionOf(f.name) ?: continue
+                if (UpdateChecker.isNewer(version, current)) continue
+                if (f.delete()) Log.i(TAG, "已是 $current 版本,清理更新包: ${f.name}")
+            }
+        }
+
+        /** 当前运行的 versionName(读不到返回 null,调用方按"什么都不删"处理) */
+        private fun installedVersionName(context: Context): String? = try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        } catch (e: Exception) {
+            Log.w(TAG, "读取当前版本失败: ${e.message}")
+            null
         }
     }
 

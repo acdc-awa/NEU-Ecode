@@ -236,6 +236,10 @@ class MainActivity : AppCompatActivity() {
         // 这一步只是问 WebView 提供方要一个默认 UA,并不会创建 WebView。
         UserAgent.adoptWebViewUserAgent(this)
 
+        // 更新装完后的第一次启动:把那个已经被装上的安装包删掉(装的那一刻本进程正被新版本
+        // 替换,没有删除时机;正在待装的新版本包新于当前版本,不会被误删)
+        ApkUpdateDownloader.cleanupInstalled(this)
+
         originalBrightness = readSystemBrightness()
 
         // 边到边沉浸式适配:为顶部 Header 注入状态栏 Padding,为根视图注入手势导航栏 Padding

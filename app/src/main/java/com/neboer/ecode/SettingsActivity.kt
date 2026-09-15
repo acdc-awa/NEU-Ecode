@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
@@ -89,6 +90,12 @@ class SettingsActivity : AppCompatActivity() {
         override fun onCompleted(apkFile: File) {
             uiState = UpdateUiState.DOWNLOADED
             renderUpdateUi()
+            // 一键"下载并安装":下完当场拉起系统安装器,不再让用户点第二次。
+            // 页面已经不在前台时不拉 —— Android 10+ 会吞掉后台启动 Activity 的请求,
+            // 安装器根本不会出现;这时停在 DOWNLOADED,由按钮承接(包已在本地,点一下即装,不重下)
+            if (!isFinishing && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                installApk()
+            }
         }
 
         override fun onFailed(message: String) {

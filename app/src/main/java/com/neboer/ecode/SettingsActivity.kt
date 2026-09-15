@@ -8,6 +8,7 @@ import android.widget.ImageButton
 import android.widget.ProgressBar
 import android.widget.RadioGroup
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -215,6 +216,31 @@ class SettingsActivity : AppCompatActivity() {
         }
         findViewById<ImageButton>(R.id.btnHelpBackMode).setOnClickListener {
             showHelpDialog(R.string.help_back_mode_title, R.string.help_back_mode_message)
+        }
+
+        // 外观与布局编辑模式
+        findViewById<MaterialButton>(R.id.btnEnterEditMode).setOnClickListener {
+            val intent = Intent(this, MainActivity::class.java).apply {
+                putExtra(MainActivity.EXTRA_EDIT_MODE, true)
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            startActivity(intent)
+        }
+        findViewById<MaterialButton>(R.id.btnResetAppearance).setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.reset_appearance_confirm_title)
+                .setMessage(R.string.reset_appearance_confirm_message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.help_action_got_it) { _, _ ->
+                    settings.resetLayoutDefaults()
+                    // 壁纸文件与偏好一起清掉,否则"恢复默认"后重进编辑模式还能看到旧壁纸
+                    File(filesDir, AppearanceEditor.WALLPAPER_FILE).delete()
+                    Toast.makeText(this, R.string.reset_appearance_success, Toast.LENGTH_SHORT).show()
+                }
+                .show()
+        }
+        findViewById<ImageButton>(R.id.btnHelpAppearance).setOnClickListener {
+            showHelpDialog(R.string.help_appearance_title, R.string.help_appearance_message)
         }
     }
 

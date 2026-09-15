@@ -7,6 +7,30 @@
     android:layout_height="match_parent"
     android:background="?android:colorBackground">
 
+    <!-- 全屏自定义背景图与暗化遮罩层 -->
+    <ImageView
+        android:id="@+id/ivCustomBackground"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:contentDescription="@null"
+        android:scaleType="matrix"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <View
+        android:id="@+id/vBackgroundDim"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="#000000"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
     <!-- 顶部应用栏:预留 WindowInsets 状态栏安全边距 -->
     <LinearLayout
         android:id="@+id/layoutHeader"
@@ -95,6 +119,21 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
+    <!--
+      磨砂底板:开启"磨砂质感"时,卡片的背景换成"这块区域背后的模糊壁纸",
+      于是卡片看起来是一块透出壁纸的玻璃板(二维码本身仍画在它上面,不会被糊掉)。
+      尺寸与位置由 AppearanceEditor 每帧跟随卡片设置;没有壁纸时保持 gone。
+    -->
+    <ImageView
+        android:id="@+id/ivFrostedQr"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:contentDescription="@null"
+        android:scaleType="matrix"
+        android:visibility="gone"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <!-- 核心二维码 M3 卡片:
          - 宽度占屏幕宽度的 72%(上限 300dp),宽高比 1:1,自适应不同屏幕尺寸
          - 采用 20dp 纯圆角,直接作为白底卡片承载二维码,彻底杜绝直角方块
@@ -140,6 +179,7 @@
                 android:visibility="gone">
 
                 <ImageView
+                    android:id="@+id/ivPlaceholderIcon"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:alpha="0.4"
@@ -169,6 +209,17 @@
             </LinearLayout>
         </FrameLayout>
     </com.google.android.material.card.MaterialCardView>
+
+    <!-- 余额组件的磨砂底板,规则同 ivFrostedQr -->
+    <ImageView
+        android:id="@+id/ivFrostedBalance"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:contentDescription="@null"
+        android:scaleType="matrix"
+        android:visibility="gone"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
 
     <!-- 余额交互式胶囊 (Balance Pill):置于二维码卡片下方,距离二维码卡片 24dp -->
     <com.google.android.material.card.MaterialCardView
@@ -232,5 +283,27 @@
                 app:tint="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
+
+    <!-- 编辑模式对齐辅助线与框选层 -->
+    <include
+        android:id="@+id/layoutEditOverlay"
+        layout="@layout/layout_edit_overlay"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <!-- 编辑模式悬浮工具卡片: 可全屏自由拖拽 -->
+    <include
+        android:id="@+id/cardFloatingEditor"
+        layout="@layout/layout_floating_editor"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="32dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

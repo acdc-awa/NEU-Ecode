@@ -4,7 +4,9 @@ import android.animation.ObjectAnimator
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -24,6 +26,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,11 +34,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
+
+        /** 是否在进入主界面时直接激活所见即所得内联编辑模式 */
+        const val EXTRA_EDIT_MODE = "extra_edit_mode"
 
         /** qrInvalidTime 到期后延迟该毫秒数再拉新码 */
         private const val QR_EXPIRE_BUFFER_MS = 500L
@@ -56,6 +63,15 @@ class MainActivity : AppCompatActivity() {
 
         /** 另有一发静默重登在跑时,等它收场再重试拉码的间隔(见 AuthExpired 分支) */
         private const val SILENT_RELOGIN_WAIT_MS = 3_000L
+
+        /**
+         * 二维码位图边长(px)。与卡片在屏幕上的 dp 尺寸解耦:位图按 560 生成,由 ImageView
+         * 的 fitCenter 缩放显示,所以放大到 320dp 也不会糊。
+         */
+        const val QR_BITMAP_PX = 560
+
+        /** 取不到真实码表列数时的兜底比例(版本 3 的 29 模块 + 两侧各 2 格静区) */
+        private const val QR_COLS_FALLBACK = 33
     }
 
     private lateinit var apiClient: EcodeApiClient
@@ -76,12 +92,60 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnHelp: ImageButton
     private lateinit var btnSettings: ImageButton
 
+    /** 主界面的根视图:外观编辑器的定位基准 */
+    private lateinit var rootLayout: View
+
+    /**
+     * 外观与布局编辑器(自定义壁纸 + 组件自由摆放与样式)。它自己 find 它需要的那些视图,
+     * 包括编辑模式的悬浮面板与对齐辅助层(见 [AppearanceEditor])。
+     */
+    private lateinit var appearance: AppearanceEditor
+
     private var refreshJob: Job? = null
     private var balanceJob: Job? = null
     private var keepAliveJob: Job? = null
     private var balanceSpin: ObjectAnimator? = null
     private var qrBitmap: Bitmap? = null
     private var currentQrCode: String? = null
+
+    /**
+     * 最近一张位图里"白边占边长的比例"。编辑器的白底板圆角裁剪要用它算上限:
+     * 圆角弧最多只能吃进静区,吃进去就会切到定位角。
+     */
+    var qrHaloRatio: Float = 0f
+        private set
+
+    /** 最近一张位图的列数(模块数,含静区),白边 dp 换算要用 */
+    private var lastQrCols: Int = 0
+
+    /**
+     * 白边(静区)在屏幕上的实际宽度(px)。编辑器算遮罩圆角半径时用它 ——
+     * 半径上限是 3 倍白边宽,量在屏幕上而不是量在位图里,因为圆角是画在屏幕上的。
+     */
+    val qrQuietPx: Float
+        get() {
+            val content = (ivQRCode.width - ivQRCode.paddingLeft - ivQRCode.paddingRight)
+                .coerceAtLeast(0)
+            if (content <= 0) return 0f
+            val ratio = if (qrHaloRatio > 0f) {
+                qrHaloRatio
+            } else {
+                // 还没有位图时的兜底:按目标留白与兜底列数估算,免得圆角在首帧算成 0
+                settings.qrPlateMargin / QR_COLS_FALLBACK.toFloat()
+            }
+            return content * ratio
+        }
+
+    /** 白边在屏幕上的宽度(dp),面板上那个滑块显示的就是它 */
+    val qrQuietDp: Int
+        get() {
+            val density = resources.displayMetrics.density
+            if (density <= 0f) return settings.qrPlateMargin
+            return (qrQuietPx / density).roundToInt()
+        }
+
+    /** 最近一张位图用的底板白纱色,用来判断"要不要因为磨砂清晰度变了而重画" */
+    private var lastQrPlateColor: Int? = null
     private var lastAppliedHdr: Boolean = false
     private var qrVisible: Boolean = true
     private var originalBrightness: Float = -1f
@@ -229,8 +293,12 @@ class MainActivity : AppCompatActivity() {
         btnHelp = findViewById(R.id.btnHelp)
         btnSettings = findViewById(R.id.btnSettings)
 
+        // 外观编辑器的定位基准;它自己去找编辑模式那些视图
+        rootLayout = findViewById(R.id.rootLayout)
+
         settings = AppSettings(this)
         credentialStore = CredentialStore(this)
+        appearance = AppearanceEditor(this, settings)
         // 统一客户端标识:静默重登现在由原生 OkHttp 直接发 CAS 请求,如果等到用户手动打开
         // 登录页才对齐 UA,那之前发出的请求都会顶着兜底 UA(与 WebView 不一致)。
         // 这一步只是问 WebView 提供方要一个默认 UA,并不会创建 WebView。
@@ -261,19 +329,28 @@ class MainActivity : AppCompatActivity() {
 
         tvUsername.text = getString(R.string.app_name)
 
-        btnRefreshBalance.setOnClickListener { loadBalance() }
-        cardBalance.setOnClickListener { loadBalance() }
+        btnRefreshBalance.setOnClickListener {
+            if (appearance.onComponentTapped(EditTab.BALANCE)) return@setOnClickListener
+            loadBalance()
+        }
+        cardBalance.setOnClickListener {
+            if (appearance.onComponentTapped(EditTab.BALANCE)) return@setOnClickListener
+            loadBalance()
+        }
         btnLogin.setOnClickListener { openLogin() }
         btnHelp.setOnClickListener { showHelpDialog() }
         btnSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
         cardQRCode.setOnClickListener {
+            // 编辑模式下点卡片 = 选中二维码组件:切到对应栏目并显示虚线框与缩放手柄
+            if (appearance.onComponentTapped(EditTab.QR)) return@setOnClickListener
             // 未登录空态下点卡片无意义,不进入隐藏/显示切换
             if (!loggedIn) return@setOnClickListener
             qrVisible = !qrVisible
             // 仅会话内切换,不持久化:下次开屏仍按设置的"开屏二维码显示"偏好
             applyQRVisibility()
+            appearance.applyAppearance(loggedIn, qrVisible)
             // 重新显示时立即重启刷新拉新码(隐藏时 applyQRVisibility 已停掉循环)
             if (qrVisible) startQRRefresh()
         }
@@ -281,6 +358,18 @@ class MainActivity : AppCompatActivity() {
         qrVisible = settings.qrShowOnLaunch
         loggedIn = WebViewCookieJar.hasEcodeSession()
         renderSessionState()
+
+        if (intent?.getBooleanExtra(EXTRA_EDIT_MODE, false) == true) {
+            appearance.enter()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent?.getBooleanExtra(EXTRA_EDIT_MODE, false) == true) {
+            appearance.enter()
+        }
     }
 
     private fun showHelpDialog() {
@@ -323,9 +412,11 @@ class MainActivity : AppCompatActivity() {
             layoutQRPlaceholder.visibility = View.VISIBLE
             tvPlaceholderText.setText(R.string.not_logged_in_placeholder)
             btnLogin.visibility = View.VISIBLE
-            cardQRCode.setCardBackgroundColor(getColor(R.color.md_theme_surface_container))
             applyBrightness(false)
         }
+        // 卡片外观(卡色/尺寸/位置/磨砂)统一由编辑器负责,这里不再各写一遍 ——
+        // 两个地方都写同一个属性正是旧版"谁最后跑谁说了算"那类问题的来源
+        appearance.applyAppearance(loggedIn, qrVisible)
     }
 
     /** 空态"去登录"按钮:原生登录表单;成功后登录页 CLEAR_TOP 回到这里 */
@@ -352,17 +443,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // 外观每次回前台都重算:设置页可能刚改过偏好,编辑模式也可能刚退出。
+        // 放在登录态判定之后,免得先用过期的登录态把卡片画成空态的样子再改回来
+        appearance.applyAppearance(loggedIn, qrVisible)
+
         // 高亮模式可能在设置页被修改:如果 HDR 激活状态发生变化且已有二维码，重新生成位图以挂载/移除 Gainmap
         val currentHdr = isHdrHighlightActive()
         val savedCode = currentQrCode
         if (loggedIn && qrVisible && savedCode != null && currentHdr != lastAppliedHdr) {
             lastAppliedHdr = currentHdr
             lifecycleScope.launch(Dispatchers.Default) {
-                val bitmap = generateQRBitmap(savedCode, 560)
-                withContext(Dispatchers.Main) {
-                    qrBitmap = bitmap
-                    ivQRCode.setImageBitmap(bitmap)
-                }
+                val bitmap = generateQRBitmap(savedCode, QR_BITMAP_PX)
+                withContext(Dispatchers.Main) { applyQrBitmap(bitmap) }
             }
         }
 
@@ -428,14 +520,9 @@ class MainActivity : AppCompatActivity() {
                         currentQrCode = result.qrCode
                         lastAppliedHdr = isHdrHighlightActive()
                         val bitmap = withContext(Dispatchers.Default) {
-                            generateQRBitmap(result.qrCode, 560)
+                            generateQRBitmap(result.qrCode, QR_BITMAP_PX)
                         }
-                        qrBitmap = bitmap
-
-                        // 平滑 Crossfade 更新二维码，消除生硬闪图
-                        ivQRCode.alpha = 0.6f
-                        ivQRCode.setImageBitmap(bitmap)
-                        ivQRCode.animate().alpha(1.0f).setDuration(200L).start()
+                        applyQrBitmap(bitmap, crossfade = true)
 
                         // 直接显示“二维码有效”，简洁纯粹
                         cardStatusPill.setCardBackgroundColor(getColor(R.color.status_pill_background))
@@ -585,21 +672,136 @@ class MainActivity : AppCompatActivity() {
         return settings.qrBrightnessMode == QrBrightnessMode.HDR && HdrHelper.isHdrSupported(this)
     }
 
+    /**
+     * 把码值画成位图。造型由 [AppSettings.qrDotStyle] 决定,定位角恒为方块 ——
+     * 它承担扫码器的定位职责,跟着变成圆点会明显掉识别率。
+     *
+     * **必须是"模块网格"而不是"像素网格"**:宽高传 1 时 ZXing 的渲染器不做放大,
+     * 返回的矩阵就是一格一模块(含留白)。旧版直接传 size,拿到的矩阵已经被放大到 560
+     * 像素宽,于是循环把每个**像素**当成一个模块 —— 圆点半径不足 1px,四种造型画出来
+     * 几乎一模一样(这就是"码点造型没生效")。
+     *
+     * 底板的白色是扫码静区与 HDR 增益图的基图,不能省;留多少白由用户决定
+     * (见 [AppSettings.qrPlateMargin]),磨砂时它按清晰度做成半透的一层白纱。
+     */
     private fun generateQRBitmap(content: String, size: Int): Bitmap {
-        val writer = QRCodeWriter()
-        val bitMatrix = writer.encode(content, BarcodeFormat.QR_CODE, size, size)
+        val quiet = settings.qrPlateMargin
+        val modules = QRCodeWriter().encode(
+            content,
+            BarcodeFormat.QR_CODE,
+            1,
+            1,
+            mapOf(EncodeHintType.MARGIN to quiet),
+        )
+        val cols = modules.width
+        val rows = modules.height
+        val cell = minOf(size.toFloat() / cols, size.toFloat() / rows)
+        val originX = (size - cols * cell) / 2f
+        val originY = (size - rows * cell) / 2f
+        qrHaloRatio = quiet / cols.toFloat()
+        lastQrCols = cols
+
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        for (x in 0 until size) {
-            for (y in 0 until size) {
-                // HDR Gainmap 需基图有非零白底(Color.WHITE)才能倍增高光;
-                // 若为 TRANSPARENT, Gain 乘算仍为 0
-                bitmap.setPixel(x, y, if (bitMatrix[x, y]) Color.BLACK else Color.WHITE)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(settings.qrPlateColor)
+        lastQrPlateColor = settings.qrPlateColor
+
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = settings.qrDotColor
+            style = Paint.Style.FILL
+        }
+        val radius = cell * 0.44f
+        val rounded = cell * 0.28f
+
+        for (x in 0 until cols) {
+            for (y in 0 until rows) {
+                if (!modules[x, y]) continue
+                val left = originX + x * cell
+                val top = originY + y * cell
+                if (isFinderPattern(x, y, cols, rows, quiet)) {
+                    canvas.drawRect(left, top, left + cell, top + cell, paint)
+                    continue
+                }
+                when (settings.qrDotStyle) {
+                    QrDotStyle.SQUARE -> canvas.drawRect(left, top, left + cell, top + cell, paint)
+                    QrDotStyle.ROUND -> canvas.drawCircle(left + cell / 2f, top + cell / 2f, radius, paint)
+                    QrDotStyle.ROUNDED -> canvas.drawRoundRect(
+                        left, top, left + cell, top + cell, rounded, rounded, paint
+                    )
+
+                    QrDotStyle.LIQUID -> {
+                        // 不做连通域轮廓:圆角模块 + 朝相邻模块补直角,视觉上就连成一片
+                        canvas.drawRoundRect(left, top, left + cell, top + cell, rounded, rounded, paint)
+                        if (isDark(modules, x - 1, y)) {
+                            canvas.drawRect(left, top + rounded, left + rounded, top + cell - rounded, paint)
+                        }
+                        if (isDark(modules, x + 1, y)) {
+                            canvas.drawRect(left + cell - rounded, top + rounded, left + cell, top + cell - rounded, paint)
+                        }
+                        if (isDark(modules, x, y - 1)) {
+                            canvas.drawRect(left + rounded, top, left + cell - rounded, top + rounded, paint)
+                        }
+                        if (isDark(modules, x, y + 1)) {
+                            canvas.drawRect(left + rounded, top + cell - rounded, left + cell - rounded, top + cell, paint)
+                        }
+                    }
+                }
             }
         }
         if (isHdrHighlightActive() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            HdrHelper.attachGainmap(bitmap, bitMatrix, size)
+            // 增益图按刚画好的像素现算:造型(圆点/圆角/液态)只有像素知道,模块网格不知道
+            HdrHelper.attachGainmap(bitmap, settings.qrDotColor, settings.qrPlateColor)
         }
         return bitmap
+    }
+
+    /** 三个定位角(左上/右上/左下各 7×7)必须保持方块。入参是模块网格,静区要减掉 */
+    private fun isFinderPattern(x: Int, y: Int, cols: Int, rows: Int, quiet: Int): Boolean {
+        val mx = x - quiet
+        val my = y - quiet
+        val width = cols - 2 * quiet
+        val height = rows - 2 * quiet
+        return (mx in 0..6 && my in 0..6) ||
+            (mx >= width - 7 && my in 0..6) ||
+            (mx in 0..6 && my >= height - 7)
+    }
+
+    private fun isDark(bitMatrix: com.google.zxing.common.BitMatrix, x: Int, y: Int): Boolean =
+        x in 0 until bitMatrix.width && y in 0 until bitMatrix.height && bitMatrix[x, y]
+
+    /** 码点颜色/造型改了之后按当前码值重画一张(位图尺寸固定,与屏幕上的 dp 尺寸解耦) */
+    fun rebuildQrBitmap() {
+        val code = currentQrCode ?: return
+        applyQrBitmap(generateQRBitmap(code, QR_BITMAP_PX))
+    }
+
+    /**
+     * 底板那层白纱的浓淡是画在位图里的(磨砂清晰度),所以它与"手里的位图"必须一致。
+     * 编辑器每次应用外观时喊一声:设置页"恢复默认"、或者从别处改了磨砂状态回来,位图都会补画。
+     */
+    fun rebuildQrBitmapIfPlateChanged() {
+        if (lastQrPlateColor == settings.qrPlateColor) return
+        rebuildQrBitmap()
+    }
+
+    /**
+     * 换上一张新位图,并通知编辑器重算白底板的圆角裁剪。
+     *
+     * 那一句通知不能省:圆角半径的上限是"白边有多宽",而白边宽度只有在位图生成之后才知道。
+     * 只设图不重算的话,新位图会沿用首帧算出来的旧半径(冷启动那一刻白边还是未知的,于是
+     * 半径算成 0)—— 白底板就这么带着直角浮在圆角卡片上,看着正是"遮罩圆角和外框不一致"。
+     */
+    private fun applyQrBitmap(bitmap: Bitmap, crossfade: Boolean = false) {
+        qrBitmap = bitmap
+        if (crossfade) {
+            // 平滑 Crossfade 更新二维码，消除生硬闪图
+            ivQRCode.alpha = 0.6f
+            ivQRCode.setImageBitmap(bitmap)
+            ivQRCode.animate().alpha(1.0f).setDuration(200L).start()
+        } else {
+            ivQRCode.setImageBitmap(bitmap)
+        }
+        appearance.onQrBitmapChanged()
     }
 
     /** 已登录时二维码显示/隐藏(隐藏 = 停刷新;显示 = 由调用方重启刷新拉新码) */
@@ -608,14 +810,12 @@ class MainActivity : AppCompatActivity() {
             ivQRCode.visibility = View.VISIBLE
             layoutQRPlaceholder.visibility = View.GONE
             btnLogin.visibility = View.GONE
-            cardQRCode.setCardBackgroundColor(getColor(R.color.qr_canvas_background))
             qrBitmap?.let { ivQRCode.setImageBitmap(it) }
             applyBrightness(true)
         } else {
             ivQRCode.visibility = View.GONE
             layoutQRPlaceholder.visibility = View.VISIBLE
             btnLogin.visibility = View.GONE
-            cardQRCode.setCardBackgroundColor(getColor(R.color.md_theme_surface_container))
             tvPlaceholderText.setText(R.string.qr_hidden_placeholder)
             applyBrightness(false)
             refreshJob?.cancel()
@@ -630,6 +830,7 @@ class MainActivity : AppCompatActivity() {
             0.5f
         }
     }
+
 
     private fun applyBrightness(on: Boolean) {
         if (on && qrVisible && loggedIn) {
@@ -669,6 +870,11 @@ class MainActivity : AppCompatActivity() {
 
     @Suppress("MissingSuperCall")
     override fun onBackPressed() {
+        // 编辑模式下返回键 = 退出编辑并保存(与面板上的"完成"等价)
+        if (appearance.isActive) {
+            appearance.exit()
+            return
+        }
         when (settings.backPressMode) {
             BackPressMode.SINGLE -> finish()
             BackPressMode.DOUBLE -> {
@@ -689,5 +895,7 @@ class MainActivity : AppCompatActivity() {
         balanceJob?.cancel()
         keepAliveJob?.cancel()
         balanceSpin?.cancel()
+        appearance.release()
     }
 }
+

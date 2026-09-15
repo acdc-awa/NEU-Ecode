@@ -20,4 +20,26 @@
     <color name="qr_canvas_background">#FFFFFF</color>
     <color name="status_pill_background">#E8F5E9</color>
     <color name="status_pill_text">#2E7D32</color>
+
+    <!--
+      外观编辑器的色板。这些是用户挑定的绝对颜色,故意不在 values-night 里覆盖 ——
+      换到夜间模式不该悄悄改掉用户选好的卡片颜色。色板清单见 values/arrays.xml。
+    -->
+    <color name="swatch_transparent">#00000000</color>
+    <color name="swatch_black">#FF000000</color>
+    <color name="swatch_white">#FFFFFFFF</color>
+    <color name="swatch_paper">#FFE5E7EB</color>
+    <color name="swatch_mist">#FFF1F5F9</color>
+    <color name="swatch_cream">#FFFAF7F0</color>
+    <color name="swatch_ice">#FFE8F0FE</color>
+    <color name="swatch_mint">#FFE8F5E9</color>
+    <color name="swatch_sand">#FFFFF8E1</color>
+    <color name="swatch_slate">#FF4B5563</color>
+    <color name="swatch_ink">#FF1F2937</color>
+    <color name="swatch_navy">#FF0B2E59</color>
+    <color name="swatch_neu_blue">#FF003366</color>
+    <color name="swatch_forest">#FF14532D</color>
+    <color name="swatch_plum">#FF3B0764</color>
+    <color name="swatch_wine">#FF7F1D1D</color>
+    <color name="swatch_amber">#FFB45309</color>
 </resources>

@@ -141,4 +141,109 @@
 
     <string name="help_credential_title">账号与自动续期说明</string>
     <string name="help_credential_message">1. 为什么需要：统一身份认证票据（CASTGC）只有 2 小时寿命且无法续期。过期后二维码仍可用，但“余额”需要重新登录才能恢复。\n\n2. 开启方式：登录时勾选“保存账号密码，自动续期”。仅在登录成功后保存，取消勾选并登录成功即关闭。密码由系统密钥库（AndroidKeyStore）加密保存，应用数据不参与系统备份。\n\n3. 工作方式：票据失效时在后台自动重新登录，成功后立即恢复余额与二维码。它始终使用保存的那个账号。\n\n4. 需要二次验证时：应用会停下并把验证页交给你填——它不会替你发短信，也不会反复尝试。密码若已更改，连续失败两次后自动停止并清除保存的密码。</string>
+
+    <!-- 外观与布局编辑模式 -->
+    <string name="help_appearance_title">外观与布局编辑说明</string>
+    <string name="help_appearance_message">1. 进入编辑模式：设置页点“进入编辑模式”，主界面会出现一个可拖动的悬浮设置卡；点标题栏左侧箭头可收成一条，再点一下展开。
+
+2. 三栏：背景 / 二维码 / 余额。也可以直接点主界面上的二维码卡片或余额胶囊，自动跳进对应栏目。
+
+3. 手势与吸附：
+- 背景：导入后默认居中填满全屏；放大后才能单指移动、双指等比缩放，图片边缘贴住屏幕边缘时会自动吸附，不会露出底色。
+- 二维码：按住卡片可移动（吸附屏幕中轴与黄金分割线），拖右下角圆点等比缩放。
+- 余额：按住胶囊拖动，靠近二维码水平中轴或推荐间距时自动吸附。
+
+4. 二维码的白底：白底是扫码静区与 HDR 高亮的前提，不能去掉。“白底留白”决定这圈白留多宽 —— 留得越窄白底裹得越紧，能开的圆角也越小（圆角弧不能切到定位角，上限约是留白的三倍）；“卡片边距”是白底之外那圈卡色的宽度，决定白底离卡片边缘有多远。
+
+5. 颜色：色板里的常用色点一下即选中；想要别的颜色，点那排右侧的“自定义”用选色卡调（色相 / 饱和度 / 明度）。卡片边框颜色、余额背景与文字颜色同样支持；“跟随主题”表示交回系统主题色。透明度不在这里调，仍由“卡片透明度 / 背景不透明度”滑块统一管。
+
+6. 液态玻璃：需要先导入背景图。开启后卡片是真的高斯模糊玻璃（Android 12 及以上），颜色比背景更饱和、边缘带一道高光，“玻璃清晰度”越低越糊越透。标题、顶栏图标与卡片上的文字会自动按背景明暗变黑或变白。
+
+7. 显示状态提示：二维码上方那颗“二维码有效”的小药丸可以关掉，只留干净的卡片。
+
+8. 悬浮卡可拖到屏幕左/右边缘停靠，位置与收起状态都会被记住，避免挡住正在调整的组件。
+
+9. 完成：点悬浮卡右上角“完成”保存全部排版与样式，按返回键的效果相同。随时可在设置页“恢复默认”回到原生排版。</string>
+    <string name="reset_appearance_confirm_title">恢复默认外观与排版？</string>
+    <string name="reset_appearance_confirm_message">将清除自定义背景壁纸以及对二维码、余额组件的所有个性化位置与样式定制，恢复为原生默认排版。</string>
+    <string name="reset_appearance_success">已恢复默认排版与外观</string>
+
+    <string name="settings_appearance_section">外观与组件布局</string>
+    <string name="settings_appearance_desc">在主界面自由拖拽、缩放、配置壁纸与组件样式</string>
+    <string name="settings_appearance_enter">进入编辑模式</string>
+    <string name="settings_appearance_reset">恢复默认</string>
+
+    <!-- 悬浮编辑卡 -->
+    <string name="edit_panel_title">布局编辑</string>
+    <string name="edit_panel_done">完成</string>
+    <string name="edit_panel_minimize_desc">收起面板</string>
+    <string name="edit_panel_expand_desc">展开面板</string>
+    <string name="edit_panel_drag_desc">拖动可移动面板</string>
+    <string name="edit_panel_minimized_title">编辑中</string>
+    <string name="edit_tab_bg">背景</string>
+    <string name="edit_tab_qr">二维码</string>
+    <string name="edit_tab_balance">余额</string>
+
+    <!-- 背景栏 -->
+    <string name="edit_bg_pick">从相册导入图片</string>
+    <string name="edit_bg_clear">清除背景</string>
+    <string name="edit_bg_dim">背景暗化度</string>
+    <string name="edit_bg_scale">背景缩放</string>
+    <string name="edit_bg_cleared">已清除背景</string>
+    <string name="edit_bg_applied">背景图片已应用</string>
+    <string name="edit_bg_failed">图片加载失败</string>
+    <string name="edit_bg_zoom_first">先放大图片，才能移动它</string>
+
+    <!-- 二维码栏 -->
+    <string name="edit_qr_alpha">卡片透明度</string>
+    <string name="edit_qr_clarity">玻璃清晰度</string>
+    <string name="edit_qr_radius">卡片圆角</string>
+    <string name="edit_qr_padding">卡片边距</string>
+    <string name="edit_qr_plate_margin">白底留白</string>
+    <string name="edit_qr_frosted">液态玻璃质感</string>
+    <string name="edit_qr_resize_desc">拖动可缩放二维码卡片</string>
+    <string name="edit_qr_frosted_no_wallpaper">液态玻璃需要先在“背景”栏导入一张图片</string>
+    <string name="edit_qr_dot_color">码点颜色</string>
+    <string name="edit_qr_card_color">卡片颜色</string>
+    <string name="edit_qr_stroke_color">卡片边框颜色</string>
+    <string name="edit_qr_status_visible">显示状态提示</string>
+    <string name="edit_qr_dot_style">码点造型</string>
+    <string name="edit_qr_style_square">方块</string>
+    <string name="edit_qr_style_round">圆点</string>
+    <string name="edit_qr_style_rounded">圆角</string>
+    <string name="edit_qr_style_liquid">液态</string>
+    <string name="edit_qr_reset_pos">恢复默认位置</string>
+    <string name="edit_qr_contrast_warning">码点与卡片颜色太接近，可能扫不出来</string>
+
+    <!-- 余额栏 -->
+    <string name="edit_balance_alpha">背景不透明度</string>
+    <string name="edit_balance_radius">圆角</string>
+    <string name="edit_balance_frosted">液态玻璃质感</string>
+    <string name="edit_balance_visible">常驻显示余额</string>
+    <string name="edit_balance_bg_color">背景颜色</string>
+    <string name="edit_balance_text_color">文字颜色</string>
+    <string name="edit_balance_stroke_color">边框颜色</string>
+    <string name="edit_balance_reset_pos">恢复默认位置</string>
+
+    <!-- 编辑模式通用 -->
+    <string name="edit_follow_theme">跟随主题</string>
+    <string name="edit_color_transparent">透明</string>
+    <string name="edit_color_custom">自定义</string>
+    <string name="edit_color_confirm">确定</string>
+    <string name="edit_color_cancel">取消</string>
+    <string name="edit_color_hue">色相</string>
+    <string name="edit_color_saturation">饱和度</string>
+    <string name="edit_color_brightness">明度</string>
+    <string name="edit_entered">已进入编辑模式，可直接点击组件或拖动调节</string>
+    <string name="edit_saved">外观与排版已保存</string>
+    <string name="edit_snap_screen_center">已吸附屏幕中轴</string>
+    <string name="edit_snap_golden">已吸附黄金分割线</string>
+    <string name="edit_snap_qr_center">已居中对齐二维码</string>
+    <string name="edit_snap_recommended_gap">已吸附推荐间距</string>
+    <string name="edit_snap_bg_horizontal">已吸附左右边界</string>
+    <string name="edit_snap_bg_vertical">已吸附上下边界</string>
+    <string name="edit_snap_bg_center">背景已居中</string>
+    <string name="edit_value_percent">%1$d%%</string>
+    <string name="edit_value_dp">%1$ddp</string>
+    <string name="edit_value_scale">%1$.1fx</string>
 </resources>

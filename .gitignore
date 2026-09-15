@@ -12,3 +12,4 @@ app/release/
 .har/
 /demo/
 /keystore/
+.zcode/

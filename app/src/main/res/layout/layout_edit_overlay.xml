@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/layoutEditOverlay"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:visibility="gone">
+
+    <!-- 垂直中轴线吸附辅助线 -->
+    <View
+        android:id="@+id/guideLineX"
+        android:layout_width="1.5dp"
+        android:layout_height="match_parent"
+        android:background="?attr/colorPrimary"
+        android:visibility="gone" />
+
+    <!-- 水平基准线吸附辅助线 -->
+    <View
+        android:id="@+id/guideLineY"
+        android:layout_width="match_parent"
+        android:layout_height="1.5dp"
+        android:background="?attr/colorPrimary"
+        android:visibility="gone" />
+
+    <!-- 吸附提示 Toast 气泡 -->
+    <TextView
+        android:id="@+id/tvSnapToast"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="56dp"
+        android:background="@drawable/bg_snap_toast"
+        android:textColor="?attr/colorOnPrimary"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <!-- 二维码组件框选与缩放手柄。
+         这个 FrameLayout 由代码设成"卡片四周各宽出 26dp":手柄的圆心要压在卡片右下角上,
+         而父视图范围之外的部分收不到触摸事件 —— 旧版手柄 24dp 还探出框外一半,几乎点不中。
+         虚线框本身用 margin 收回到卡片边界上。 -->
+    <FrameLayout
+        android:id="@+id/frameQrSelection"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:visibility="gone">
+
+        <View
+            android:id="@+id/viewQrSelectionBox"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_margin="26dp"
+            android:background="@drawable/bg_selection_box" />
+
+        <!-- 48dp 的触摸区,视觉圆点仍是 22dp(padding 收回来) -->
+        <ImageView
+            android:id="@+id/viewQrResizeHandle"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="2dp"
+            android:layout_marginBottom="2dp"
+            android:contentDescription="@string/edit_qr_resize_desc"
+            android:padding="13dp"
+            android:src="@drawable/bg_resize_handle" />
+    </FrameLayout>
+
+    <!-- 余额组件高亮框选框 -->
+    <View
+        android:id="@+id/viewBalanceSelectionBox"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@drawable/bg_selection_box"
+        android:visibility="gone" />
+
+</FrameLayout>

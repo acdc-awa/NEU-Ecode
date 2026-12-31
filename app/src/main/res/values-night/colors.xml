@@ -1,23 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="md_theme_primary">#8FC9FF</color>
-    <color name="md_theme_on_primary">#003258</color>
-    <color name="md_theme_primary_container">#00497D</color>
-    <color name="md_theme_on_primary_container">#D6E4F0</color>
-    <color name="md_theme_secondary">#BBC7DB</color>
-    <color name="md_theme_on_secondary">#253140</color>
-    <color name="md_theme_background">#121214</color>
-    <color name="md_theme_on_background">#E6E1E5</color>
-    <color name="md_theme_surface">#1E1F24</color>
-    <color name="md_theme_on_surface">#E6E1E5</color>
-    <color name="md_theme_surface_container">#25242A</color>
-    <color name="md_theme_surface_container_high">#2F3138</color>
-    <color name="md_theme_on_surface_variant">#CAC4D0</color>
-    <color name="md_theme_outline">#49454F</color>
-    <color name="md_theme_outline_variant">#383A42</color>
+    <!-- Quiet Dark Token System (对齐 Penpot 暗色定稿) -->
+    <color name="md_theme_primary">#9CC8FF</color>
+    <color name="md_theme_on_primary">#002752</color>
+    <color name="md_theme_primary_container">#23344A</color>
+    <color name="md_theme_on_primary_container">#CBE2FF</color>
+    <color name="md_theme_secondary">#93A0B2</color>
+    <color name="md_theme_on_secondary">#10141A</color>
+    <color name="md_theme_background">#10141A</color>
+    <color name="md_theme_on_background">#EDF2F7</color>
+    <color name="md_theme_surface">#1A2029</color>
+    <color name="md_theme_on_surface">#EDF2F7</color>
+    <color name="md_theme_surface_container">#1A2029</color>
+    <color name="md_theme_surface_container_high">#222A36</color>
+    <color name="md_theme_on_surface_variant">#93A0B2</color>
+    <color name="md_theme_outline">#445061</color>
+    <color name="md_theme_outline_variant">#2B3544</color>
 
-    <!-- 状态指示与扫码专属配色:保持内部白底保障老式扫码头秒识,外部深灰卡片护眼 -->
+    <!-- 柔和填充井 / 选中浅底 / 拖拽条 -->
+    <color name="quiet_well">#222A36</color>
+    <color name="quiet_row_selected">#202F43</color>
+    <color name="quiet_drag_handle">#3D495C</color>
+
+    <!-- 状态指示与扫码专属配色:保持内部纯白底保障老式扫码头秒识与 HDR 局部高亮 -->
     <color name="qr_canvas_background">#FFFFFF</color>
-    <color name="status_pill_background">#1B3B2B</color>
+    <color name="status_pill_background">#193525</color>
     <color name="status_pill_text">#81C784</color>
+    <color name="error_pill_background">#3B1E1D</color>
+    <color name="error_pill_text">#F2B8B5</color>
 </resources>

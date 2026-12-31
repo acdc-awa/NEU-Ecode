@@ -1,21 +1,211 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Ecode" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Base.Theme.Ecode" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/md_theme_primary</item>
         <item name="colorOnPrimary">@color/md_theme_on_primary</item>
         <item name="colorPrimaryContainer">@color/md_theme_primary_container</item>
         <item name="colorOnPrimaryContainer">@color/md_theme_on_primary_container</item>
         <item name="colorSecondary">@color/md_theme_secondary</item>
         <item name="colorOnSecondary">@color/md_theme_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/md_theme_primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/md_theme_on_primary_container</item>
         <item name="android:colorBackground">@color/md_theme_background</item>
+        <item name="android:windowBackground">@color/md_theme_background</item>
         <item name="colorOnBackground">@color/md_theme_on_background</item>
         <item name="colorSurface">@color/md_theme_surface</item>
         <item name="colorOnSurface">@color/md_theme_on_surface</item>
+        <item name="colorSurfaceVariant">@color/quiet_well</item>
+        <item name="colorOnSurfaceVariant">@color/md_theme_on_surface_variant</item>
+        <item name="colorSurfaceContainerLowest">@color/md_theme_surface_container</item>
+        <item name="colorSurfaceContainerLow">@color/md_theme_surface_container</item>
         <item name="colorSurfaceContainer">@color/md_theme_surface_container</item>
         <item name="colorSurfaceContainerHigh">@color/md_theme_surface_container_high</item>
-        <item name="colorOnSurfaceVariant">@color/md_theme_on_surface_variant</item>
+        <item name="colorSurfaceContainerHighest">@color/md_theme_surface_container_high</item>
         <item name="colorOutline">@color/md_theme_outline</item>
         <item name="colorOutlineVariant">@color/md_theme_outline_variant</item>
+        <item name="colorError">@color/error_pill_text</item>
+        <item name="colorErrorContainer">@color/error_pill_background</item>
+        <item name="colorOnErrorContainer">@color/error_pill_text</item>
+        <item name="android:statusBarColor">@color/md_theme_background</item>
+        <item name="android:navigationBarColor">@color/md_theme_background</item>
+        <item name="android:windowLightStatusBar">@bool/is_light_theme</item>
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Ecode.AlertDialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Ecode.BottomSheetDialog</item>
     </style>
 
+    <style name="Theme.Ecode" parent="Base.Theme.Ecode" />
+
+    <!-- 28dp 圆角纯净确认弹窗 -->
+    <style name="ThemeOverlay.Ecode.AlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="alertDialogStyle">@style/Widget.Ecode.AlertDialog</item>
+        <item name="colorSurfaceContainerHigh">@color/md_theme_surface_container</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.Ecode.Dialog.Button.Positive</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.Ecode.Dialog.Button.Negative</item>
+    </style>
+
+    <style name="Widget.Ecode.AlertDialog" parent="MaterialAlertDialog.Material3">
+        <item name="shapeAppearance">@style/ShapeAppearance.Ecode.Dialog</item>
+        <item name="backgroundInsetStart">24dp</item>
+        <item name="backgroundInsetEnd">24dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Ecode.Dialog" parent="ShapeAppearance.Material3.Corner.ExtraLarge">
+        <item name="cornerSize">28dp</item>
+    </style>
+
+    <style name="Widget.Ecode.Dialog.Button.Positive" parent="Widget.Material3.Button">
+        <item name="cornerRadius">999dp</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:insetTop">4dp</item>
+        <item name="android:insetBottom">4dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Widget.Ecode.Dialog.Button.Negative" parent="Widget.Material3.Button.TextButton">
+        <item name="cornerRadius">999dp</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:insetTop">4dp</item>
+        <item name="android:insetBottom">4dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:textColor">@color/md_theme_on_surface_variant</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <!-- 28dp 顶角纯净 BottomSheetDialog -->
+    <style name="ThemeOverlay.Ecode.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.Ecode.ModalBottomSheet</item>
+    </style>
+
+    <style name="Widget.Ecode.ModalBottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">@color/md_theme_surface_container</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Ecode.BottomSheet</item>
+    </style>
+
+    <style name="ShapeAppearance.Ecode.BottomSheet" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">28dp</item>
+        <item name="cornerSizeTopRight">28dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+
+    <!-- ── 分段列表圆角 ShapeAppearance (20/6dp 与 18/6dp) ──────────────── -->
+    <style name="ShapeAppearance.Ecode.Segment.Top" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">20dp</item>
+        <item name="cornerSizeTopRight">20dp</item>
+        <item name="cornerSizeBottomLeft">6dp</item>
+        <item name="cornerSizeBottomRight">6dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Ecode.Segment.Middle" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">6dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Ecode.Segment.Bottom" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">6dp</item>
+        <item name="cornerSizeTopRight">6dp</item>
+        <item name="cornerSizeBottomLeft">20dp</item>
+        <item name="cornerSizeBottomRight">20dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Ecode.SheetOption.Top" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">18dp</item>
+        <item name="cornerSizeTopRight">18dp</item>
+        <item name="cornerSizeBottomLeft">6dp</item>
+        <item name="cornerSizeBottomRight">6dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Ecode.SheetOption.Middle" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">6dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Ecode.SheetOption.Bottom" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">6dp</item>
+        <item name="cornerSizeTopRight">6dp</item>
+        <item name="cornerSizeBottomLeft">18dp</item>
+        <item name="cornerSizeBottomRight">18dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Ecode.SheetOption.Single" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">18dp</item>
+    </style>
+
+    <!-- ── 公共按钮与柔和输入井样式 ─────────────────────────────────────── -->
+    <!-- 单页唯一实心主按钮 (Full Pill) -->
+    <style name="Widget.Ecode.Button.Primary" parent="Widget.Material3.Button">
+        <item name="cornerRadius">999dp</item>
+        <item name="android:minHeight">50dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="elevation">0dp</item>
+    </style>
+
+    <!-- 柔和浅蓝 Tonal 胶囊按钮 -->
+    <style name="Widget.Ecode.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
+        <item name="cornerRadius">999dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- 柔和浅灰 Well 小胶囊按钮 (如 校园卡充值 / 换一张) -->
+    <style name="Widget.Ecode.Button.SoftWell" parent="Widget.Material3.Button.UnelevatedButton">
+        <item name="backgroundTint">@color/quiet_well</item>
+        <item name="android:textColor">@color/md_theme_on_surface</item>
+        <item name="cornerRadius">999dp</item>
+        <item name="android:minHeight">38dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <!-- 紧凑 Tonal 胶囊按钮 (如 切换账号) -->
+    <style name="Widget.Ecode.Button.TonalCompact" parent="Widget.Material3.Button.TonalButton">
+        <item name="cornerRadius">999dp</item>
+        <item name="android:minHeight">38dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- 16dp 圆角无底线填充输入井 -->
+    <style name="Widget.Ecode.TextInputLayout.Filled" parent="Widget.Material3.TextInputLayout.FilledBox">
+        <item name="boxBackgroundColor">@color/quiet_well</item>
+        <item name="boxStrokeWidth">0dp</item>
+        <item name="boxStrokeWidthFocused">0dp</item>
+        <item name="boxCornerRadiusTopStart">16dp</item>
+        <item name="boxCornerRadiusTopEnd">16dp</item>
+        <item name="boxCornerRadiusBottomStart">16dp</item>
+        <item name="boxCornerRadiusBottomEnd">16dp</item>
+        <item name="hintTextColor">@color/md_theme_on_surface_variant</item>
+    </style>
+
+    <!-- 极简无描边 22dp 卡片 -->
+    <style name="Widget.Ecode.Card" parent="Widget.Material3.CardView.Filled">
+        <item name="cardBackgroundColor">@color/md_theme_surface_container</item>
+        <item name="cardCornerRadius">22dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeWidth">0dp</item>
+    </style>
 </resources>

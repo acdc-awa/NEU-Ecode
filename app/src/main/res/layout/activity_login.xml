@@ -1,12 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  原生登录页(默认路径):账密表单 / 二次验证 / 登录失败 三张卡片,同一页里切换,
-  由 LoginActivity.showOnly() 控制哪一张可见。
-
-  版式与 activity_settings.xml 一致:16dp 页面内边距 + colorSurfaceContainer 卡片
-  (16dp 圆角、1dp colorOutlineVariant 描边)、卡片标题 15sp 粗体、说明 12sp
-  colorOnSurfaceVariant、按钮 13sp(主操作 TonalButton、次要 TextButton)。
--->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -16,7 +8,7 @@
     android:background="?android:colorBackground"
     android:orientation="vertical">
 
-    <!-- 标准 Material 3 Toolbar 标题栏:自动适配 WindowInsets -->
+    <!-- 标准 Material 3 Toolbar 标题栏 -->
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbarLogin"
         android:layout_width="match_parent"
@@ -32,33 +24,67 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:indeterminate="true"
-        android:visibility="gone" />
-
-    <!-- 进行中的那一步在做什么(取表单 / 提交中 / 校验中),否则只有一根进度条在转 -->
-    <TextView
-        android:id="@+id/tvLoginProgress"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingHorizontal="16dp"
-        android:paddingTop="8dp"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        android:textSize="12sp"
         android:visibility="gone"
-        tools:text="正在登录…" />
+        app:indicatorColor="?attr/colorPrimary"
+        app:trackColor="@android:color/transparent"
+        app:trackThickness="3dp" />
 
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:clipToPadding="false"
-        android:padding="16dp">
+        android:paddingHorizontal="16dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="24dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- ── 卡片一:账密 ───────────────────────────────────────── -->
+            <!-- 进行中柔和状态条(加载表单 / 登录中 / 校验中) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/bannerLoginProgress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="?attr/colorSurfaceContainer"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="12dp">
+
+                    <com.google.android.material.progressindicator.CircularProgressIndicator
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="10dp"
+                        android:indeterminate="true"
+                        app:indicatorColor="?attr/colorPrimary"
+                        app:indicatorSize="16dp"
+                        app:trackColor="@color/quiet_well"
+                        app:trackThickness="2dp" />
+
+                    <TextView
+                        android:id="@+id/tvLoginProgress"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="13sp"
+                        tools:text="正在校验登录结果…" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- ── 卡片一:账密 (22dp 圆角无描边 + 16dp 填充井 + MaterialSwitch) ── -->
             <LinearLayout
                 android:id="@+id/groupCredentials"
                 android:layout_width="match_parent"
@@ -67,27 +93,23 @@
                 android:visibility="gone">
 
                 <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.Ecode.Card"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
-                    app:cardBackgroundColor="?attr/colorSurfaceContainer"
-                    app:cardCornerRadius="16dp"
-                    app:cardElevation="1dp"
-                    app:strokeColor="?attr/colorOutlineVariant"
-                    app:strokeWidth="1dp">
+                    android:layout_marginBottom="16dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="16dp">
+                        android:padding="20dp">
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/login_card_title"
                             android:textColor="?attr/colorOnSurface"
-                            android:textSize="15sp"
+                            android:textSize="17sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -98,13 +120,12 @@
                             android:textColor="?attr/colorOnSurfaceVariant"
                             android:textSize="12sp" />
 
-                        <!-- 关掉自动填充:这是应用自己要存的同一份凭据,不该被系统/第三方
-                             密码管理器顺走 -->
+                        <!-- 关掉自动填充:这是应用自己要存的同一份凭据 -->
                         <com.google.android.material.textfield.TextInputLayout
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                            style="@style/Widget.Ecode.TextInputLayout.Filled"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="16dp"
+                            android:layout_marginTop="18dp"
                             android:hint="@string/login_username_hint">
 
                             <com.google.android.material.textfield.TextInputEditText
@@ -114,16 +135,19 @@
                                 android:imeOptions="actionNext"
                                 android:importantForAutofill="no"
                                 android:inputType="text"
-                                android:maxLines="1" />
+                                android:maxLines="1"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="15sp" />
                         </com.google.android.material.textfield.TextInputLayout>
 
                         <com.google.android.material.textfield.TextInputLayout
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                            style="@style/Widget.Ecode.TextInputLayout.Filled"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
+                            android:layout_marginTop="10dp"
                             android:hint="@string/login_password_hint"
-                            app:endIconMode="password_toggle">
+                            app:endIconMode="password_toggle"
+                            app:endIconTint="?attr/colorOnSurfaceVariant">
 
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/etPassword"
@@ -132,35 +156,43 @@
                                 android:imeOptions="actionDone"
                                 android:importantForAutofill="no"
                                 android:inputType="textPassword"
-                                android:maxLines="1" />
+                                android:maxLines="1"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="15sp" />
                         </com.google.android.material.textfield.TextInputLayout>
 
-                        <com.google.android.material.checkbox.MaterialCheckBox
+                        <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/cbSaveCredentials"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
+                            android:layout_marginTop="14dp"
                             android:text="@string/login_save_credentials"
-                            android:textSize="12sp" />
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="14sp"
+                            app:thumbIcon="@drawable/ic_switch_thumb_check"
+                            app:thumbIconTint="?attr/colorPrimary" />
 
                         <TextView
                             android:id="@+id/tvError"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:textColor="?attr/colorError"
-                            android:textSize="12sp"
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/bg_error_banner"
+                            android:paddingHorizontal="14dp"
+                            android:paddingVertical="10dp"
+                            android:textColor="@color/error_pill_text"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
                             android:visibility="gone"
-                            tools:text="账号或密码不正确" />
+                            tools:text="• 账号或密码不正确" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnLogin"
-                            style="@style/Widget.Material3.Button.TonalButton"
+                            style="@style/Widget.Ecode.Button.Primary"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:text="@string/login_submit"
-                            android:textSize="13sp" />
+                            android:layout_marginTop="16dp"
+                            android:text="@string/login_submit" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
@@ -174,27 +206,23 @@
                 android:visibility="gone">
 
                 <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.Ecode.Card"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
-                    app:cardBackgroundColor="?attr/colorSurfaceContainer"
-                    app:cardCornerRadius="16dp"
-                    app:cardElevation="1dp"
-                    app:strokeColor="?attr/colorOutlineVariant"
-                    app:strokeWidth="1dp">
+                    android:layout_marginBottom="16dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="16dp">
+                        android:padding="20dp">
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/login_2fa_title"
                             android:textColor="?attr/colorOnSurface"
-                            android:textSize="15sp"
+                            android:textSize="17sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -205,37 +233,45 @@
                             android:textColor="?attr/colorOnSurfaceVariant"
                             android:textSize="12sp" />
 
-                        <!-- 图形验证码:点图或点"换一张"都重新取 -->
+                        <!-- 图形验证码 + 换一张小胶囊 -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="16dp"
+                            android:layout_marginTop="18dp"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
-                            <ImageView
-                                android:id="@+id/ivCaptcha"
-                                android:layout_width="120dp"
+                            <com.google.android.material.card.MaterialCardView
+                                android:layout_width="132dp"
                                 android:layout_height="48dp"
-                                android:background="?attr/colorSurfaceContainerHigh"
-                                android:contentDescription="@string/login_2fa_captcha_hint"
-                                android:scaleType="fitCenter" />
+                                app:cardBackgroundColor="@color/quiet_well"
+                                app:cardCornerRadius="12dp"
+                                app:cardElevation="0dp"
+                                app:strokeWidth="0dp">
+
+                                <ImageView
+                                    android:id="@+id/ivCaptcha"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:contentDescription="@string/login_2fa_captcha_hint"
+                                    android:scaleType="fitCenter" />
+                            </com.google.android.material.card.MaterialCardView>
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnRefreshCaptcha"
-                                style="@style/Widget.Material3.Button.TextButton"
+                                style="@style/Widget.Ecode.Button.SoftWell"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="4dp"
+                                android:layout_marginStart="10dp"
                                 android:text="@string/login_2fa_captcha_refresh"
-                                android:textSize="13sp" />
+                                android:textColor="?attr/colorPrimary" />
                         </LinearLayout>
 
                         <com.google.android.material.textfield.TextInputLayout
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                            style="@style/Widget.Ecode.TextInputLayout.Filled"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
+                            android:layout_marginTop="12dp"
                             android:hint="@string/login_2fa_captcha_hint">
 
                             <com.google.android.material.textfield.TextInputEditText
@@ -244,25 +280,25 @@
                                 android:layout_height="wrap_content"
                                 android:imeOptions="actionNext"
                                 android:inputType="text"
-                                android:maxLines="1" />
+                                android:maxLines="1"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="15sp" />
                         </com.google.android.material.textfield.TextInputLayout>
 
-                        <!-- 这一下才真的发短信(全应用唯一入口),所以文案要说清是"获取" -->
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSendSms"
-                            style="@style/Widget.Material3.Button.TonalButton"
+                            style="@style/Widget.Ecode.Button.Tonal"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
-                            android:text="@string/login_2fa_send_sms"
-                            android:textSize="13sp" />
+                            android:text="@string/login_2fa_send_sms" />
 
                         <com.google.android.material.textfield.TextInputLayout
                             android:id="@+id/tilSmsCode"
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                            style="@style/Widget.Ecode.TextInputLayout.Filled"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
+                            android:layout_marginTop="12dp"
                             android:hint="@string/login_2fa_sms_hint">
 
                             <com.google.android.material.textfield.TextInputEditText
@@ -271,40 +307,47 @@
                                 android:layout_height="wrap_content"
                                 android:imeOptions="actionDone"
                                 android:inputType="number"
-                                android:maxLines="1" />
+                                android:maxLines="1"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="15sp" />
                         </com.google.android.material.textfield.TextInputLayout>
 
                         <TextView
                             android:id="@+id/tv2faError"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:textColor="?attr/colorError"
-                            android:textSize="12sp"
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/bg_error_banner"
+                            android:paddingHorizontal="14dp"
+                            android:paddingVertical="10dp"
+                            android:textColor="@color/error_pill_text"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
                             android:visibility="gone"
-                            tools:text="验证码不正确，已换一张图形码，请重试" />
+                            tools:text="• 验证码不正确，已换一张图形码，请重试" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSubmit2fa"
-                            style="@style/Widget.Material3.Button.TonalButton"
+                            style="@style/Widget.Ecode.Button.Primary"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:text="@string/login_2fa_submit"
-                            android:textSize="13sp" />
+                            android:layout_marginTop="16dp"
+                            android:text="@string/login_2fa_submit" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnRestartLogin"
                             style="@style/Widget.Material3.Button.TextButton"
-                            android:layout_width="match_parent"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:layout_gravity="center_horizontal"
+                            android:layout_marginTop="4dp"
                             android:text="@string/login_2fa_restart"
                             android:textSize="13sp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
-            <!-- ── 卡片三:登录失败(含原生做不了的验证方式) ───────────── -->
+            <!-- ── 卡片三:登录失败 ───────────────────────────────────── -->
             <LinearLayout
                 android:id="@+id/groupLoadError"
                 android:layout_width="match_parent"
@@ -313,83 +356,60 @@
                 android:visibility="gone">
 
                 <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.Ecode.Card"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
-                    app:cardBackgroundColor="?attr/colorSurfaceContainer"
-                    app:cardCornerRadius="16dp"
-                    app:cardElevation="1dp"
-                    app:strokeColor="?attr/colorOutlineVariant"
-                    app:strokeWidth="1dp">
+                    android:layout_marginBottom="16dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="16dp">
+                        android:padding="20dp">
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/login_error_title"
                             android:textColor="?attr/colorOnSurface"
-                            android:textSize="15sp"
+                            android:textSize="17sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/tvLoadError"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
+                            android:layout_marginTop="6dp"
                             android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="12sp"
-                            tools:text="打不开登录页：网络不可达，请检查网络后重试" />
+                            android:textSize="13sp"
+                            tools:text="网络不可达，请检查网络后重试" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnRetry"
-                            style="@style/Widget.Material3.Button.TonalButton"
+                            style="@style/Widget.Ecode.Button.Primary"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:text="@string/login_retry"
-                            android:textSize="13sp" />
+                            android:layout_marginTop="18dp"
+                            android:text="@string/login_retry" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
-            <!-- ── 网页登录(兼容模式):常驻,不随面板切换 ──────────────────
-                 整个应用是屏幕抓取,校方改版可能让原生解析整个失灵,而"登录"是唯一不能
-                 失灵的功能;学校要求微信扫码这类原生做不了的验证方式时,也只有这条路。
-                 放页面底部而不是塞进失败面板:失败面板只在出错时可见,而这条路要在任何
-                 时候都够得着。 -->
-            <LinearLayout
-                android:layout_width="match_parent"
+            <!-- 常驻逃生口:极简文字链接 -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnWebLogin"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
                 android:layout_marginTop="4dp"
-                android:gravity="center_horizontal"
-                android:orientation="vertical">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnWebLogin"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/login_web_compat"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="@string/login_web_compat_note"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="12sp" />
-            </LinearLayout>
+                android:text="@string/login_web_compat"
+                android:textSize="13sp" />
 
         </LinearLayout>
     </ScrollView>
 
-    <!-- 成功后的过渡提示:与主界面状态药丸同一套语义色 -->
+    <!-- 成功后的过渡提示 -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/cardLoginStatus"
         android:layout_width="match_parent"
@@ -408,7 +428,7 @@
             android:padding="14dp"
             android:text="@string/login_success_entering"
             android:textColor="@color/status_pill_text"
-            android:textSize="12sp"
+            android:textSize="13sp"
             android:textStyle="bold" />
     </com.google.android.material.card.MaterialCardView>
 

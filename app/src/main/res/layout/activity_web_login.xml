@@ -26,36 +26,45 @@
         android:indeterminate="false"
         android:max="100"
         android:progress="0"
-        android:visibility="gone" />
+        android:visibility="gone"
+        app:indicatorColor="?attr/colorPrimary"
+        app:trackColor="@android:color/transparent"
+        app:trackThickness="3dp" />
 
-    <WebView
-        android:id="@+id/webView"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1">
 
-    <!-- 兑票落地后到切屏之间的过渡提示:使用 M3 语义色卡片 -->
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/cardLoginStatus"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_margin="20dp"
-        android:visibility="gone"
-        app:cardBackgroundColor="@color/status_pill_background"
-        app:cardCornerRadius="16dp"
-        app:cardElevation="2dp"
-        app:strokeWidth="0dp">
+        <WebView
+            android:id="@+id/webView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
-        <TextView
-            android:id="@+id/tvLoginStatus"
+        <!-- 兑票落地后到切屏之间的悬浮成功提示 -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardLoginStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center"
-            android:padding="14dp"
-            android:text="@string/login_success_entering"
-            android:textColor="@color/status_pill_text"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-    </com.google.android.material.card.MaterialCardView>
+            android:layout_gravity="bottom"
+            android:layout_margin="16dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/status_pill_background"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="3dp"
+            app:strokeWidth="0dp">
+
+            <TextView
+                android:id="@+id/tvLoginStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:padding="14dp"
+                android:text="@string/login_success_entering"
+                android:textColor="@color/status_pill_text"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </com.google.android.material.card.MaterialCardView>
+    </FrameLayout>
 
 </LinearLayout>

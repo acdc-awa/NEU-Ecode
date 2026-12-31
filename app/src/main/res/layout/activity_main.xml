@@ -7,30 +7,6 @@
     android:layout_height="match_parent"
     android:background="?android:colorBackground">
 
-    <!-- 全屏自定义背景图与暗化遮罩层 -->
-    <ImageView
-        android:id="@+id/ivCustomBackground"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:contentDescription="@null"
-        android:scaleType="matrix"
-        android:visibility="gone"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
-
-    <View
-        android:id="@+id/vBackgroundDim"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:background="#000000"
-        android:visibility="gone"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
-
     <!-- 顶部应用栏:预留 WindowInsets 状态栏安全边距 -->
     <LinearLayout
         android:id="@+id/layoutHeader"
@@ -52,7 +28,7 @@
             android:layout_weight="1"
             android:text="@string/app_name"
             android:textColor="?attr/colorOnSurface"
-            android:textSize="18sp"
+            android:textSize="19sp"
             android:textStyle="bold" />
 
         <!-- 极简使用说明问号按钮 -->
@@ -78,66 +54,42 @@
             app:tint="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
 
-    <!-- 百分比基准线:让二维码卡片垂直中心定位在屏幕 38% 黄金扫码偏上位置 -->
+    <!-- 百分比基准线:让二维码卡片垂直中心定位在屏幕 40% 黄金扫码偏上位置 -->
     <androidx.constraintlayout.widget.Guideline
         android:id="@+id/guidelineQrCenter"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        app:layout_constraintGuide_percent="0.38" />
+        app:layout_constraintGuide_percent="0.40" />
 
-    <!-- 状态药丸 (Status Pill):位于二维码卡片上方 -->
+    <!-- 状态提示胶囊:正常有效/未登录/隐藏态下保持隐藏(极简留白),仅在加载/网络重试/自动续期/过期时浮现 -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/cardStatusPill"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginBottom="16dp"
-        app:cardBackgroundColor="@color/status_pill_background"
-        app:cardCornerRadius="16dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="@color/quiet_well"
+        app:cardCornerRadius="999dp"
         app:cardElevation="0dp"
         app:layout_constraintBottom_toTopOf="@id/cardQRCode"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:strokeWidth="0dp">
 
-        <LinearLayout
+        <TextView
+            android:id="@+id/tvStatus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
             android:paddingHorizontal="14dp"
-            android:paddingVertical="5dp">
-
-            <TextView
-                android:id="@+id/tvStatus"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/qr_valid_no_expiry"
-                android:textColor="@color/status_pill_text"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+            android:paddingVertical="6dp"
+            android:text="@string/fetching_qr"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="12sp"
+            android:textStyle="bold" />
     </com.google.android.material.card.MaterialCardView>
 
-    <!--
-      磨砂底板:开启"磨砂质感"时,卡片的背景换成"这块区域背后的模糊壁纸",
-      于是卡片看起来是一块透出壁纸的玻璃板(二维码本身仍画在它上面,不会被糊掉)。
-      尺寸与位置由 AppearanceEditor 每帧跟随卡片设置;没有壁纸时保持 gone。
-    -->
-    <ImageView
-        android:id="@+id/ivFrostedQr"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:contentDescription="@null"
-        android:scaleType="matrix"
-        android:visibility="gone"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <!-- 核心二维码 M3 卡片:
-         - 宽度占屏幕宽度的 72%(上限 300dp),宽高比 1:1,自适应不同屏幕尺寸
-         - 采用 20dp 纯圆角,直接作为白底卡片承载二维码,彻底杜绝直角方块
-         - 垂直中心严格锚定在 38% 百分比位置 -->
+    <!-- 核心二维码卡片:24dp 圆角、无描边、纯白静默区 + 极轻悬浮阴影 -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/cardQRCode"
         android:layout_width="0dp"
@@ -145,17 +97,16 @@
         android:clickable="true"
         android:focusable="true"
         app:cardBackgroundColor="@color/qr_canvas_background"
-        app:cardCornerRadius="20dp"
-        app:cardElevation="0dp"
+        app:cardCornerRadius="24dp"
+        app:cardElevation="3dp"
         app:layout_constraintBottom_toBottomOf="@id/guidelineQrCenter"
         app:layout_constraintDimensionRatio="1:1"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="@id/guidelineQrCenter"
         app:layout_constraintWidth_max="300dp"
-        app:layout_constraintWidth_percent="0.72"
-        app:strokeColor="?attr/colorOutlineVariant"
-        app:strokeWidth="1dp">
+        app:layout_constraintWidth_percent="0.74"
+        app:strokeWidth="0dp">
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -168,60 +119,57 @@
                 android:contentDescription="@null"
                 android:scaleType="fitCenter" />
 
-            <!-- 遮罩态与未登录空态 -->
+            <!-- 隐私隐藏态与未登录空态 -->
             <LinearLayout
                 android:id="@+id/layoutQRPlaceholder"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:padding="16dp"
+                android:padding="20dp"
                 android:visibility="gone">
 
-                <ImageView
-                    android:id="@+id/ivPlaceholderIcon"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:alpha="0.4"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_lock"
-                    app:tint="@color/md_theme_on_surface_variant" />
+                <FrameLayout
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:background="@drawable/bg_circle_well">
+
+                    <ImageView
+                        android:id="@+id/ivPlaceholderIcon"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_lock"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+                </FrameLayout>
 
                 <TextView
                     android:id="@+id/tvPlaceholderText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:alpha="0.6"
+                    android:layout_marginTop="14dp"
                     android:text="@string/qr_hidden_placeholder"
-                    android:textColor="@color/md_theme_on_surface_variant"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnLogin"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Ecode.Button.Primary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="18dp"
+                    android:minWidth="104dp"
+                    android:minHeight="40dp"
+                    android:paddingHorizontal="24dp"
                     android:text="@string/login_action"
-                    android:textSize="12sp"
+                    android:textSize="13sp"
                     android:visibility="gone" />
             </LinearLayout>
         </FrameLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- 余额组件的磨砂底板,规则同 ivFrostedQr -->
-    <ImageView
-        android:id="@+id/ivFrostedBalance"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:contentDescription="@null"
-        android:scaleType="matrix"
-        android:visibility="gone"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <!-- 余额交互式胶囊 (Balance Pill):置于二维码卡片下方,距离二维码卡片 24dp -->
+    <!-- 余额交互式胶囊:无描边全圆角悬浮胶囊 -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/cardBalance"
         android:layout_width="wrap_content"
@@ -230,23 +178,24 @@
         android:clickable="true"
         android:focusable="true"
         app:cardBackgroundColor="?attr/colorSurfaceContainer"
-        app:cardCornerRadius="20dp"
-        app:cardElevation="1dp"
+        app:cardCornerRadius="999dp"
+        app:cardElevation="2dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/cardQRCode"
-        app:strokeColor="?attr/colorOutlineVariant"
-        app:strokeWidth="1dp">
+        app:strokeWidth="0dp">
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="14dp"
-            android:paddingVertical="7dp">
+            android:paddingStart="16dp"
+            android:paddingEnd="10dp"
+            android:paddingVertical="8dp">
 
             <ImageView
+                android:id="@+id/ivWallet"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
                 android:layout_marginEnd="6dp"
@@ -255,9 +204,10 @@
                 app:tint="?attr/colorPrimary" />
 
             <TextView
+                android:id="@+id/tvBalanceLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="4dp"
+                android:layout_marginEnd="6dp"
                 android:text="@string/balance_label"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="12sp" />
@@ -275,7 +225,7 @@
                 android:id="@+id/btnRefreshBalance"
                 android:layout_width="28dp"
                 android:layout_height="28dp"
-                android:layout_marginStart="4dp"
+                android:layout_marginStart="6dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/refresh_balance"
                 android:padding="4dp"
@@ -283,27 +233,5 @@
                 app:tint="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
-
-    <!-- 编辑模式对齐辅助线与框选层 -->
-    <include
-        android:id="@+id/layoutEditOverlay"
-        layout="@layout/layout_edit_overlay"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
-
-    <!-- 编辑模式悬浮工具卡片: 可全屏自由拖拽 -->
-    <include
-        android:id="@+id/cardFloatingEditor"
-        layout="@layout/layout_floating_editor"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="32dp"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

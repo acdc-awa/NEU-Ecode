@@ -11,13 +11,12 @@
     <string name="settings_login">登录</string>
     <string name="account_logged_in">已登录</string>
     <string name="account_not_logged_in">未登录</string>
-    <!-- 账号卡片第二段:自动续期状态。它只有状态、没有开关 —— 开关在登录页那个勾选框上 -->
+    <!-- 账号卡片第二段:自动续期状态。它只有状态、没有开关 —— 开关在登录页那个开关上 -->
     <string name="account_auto_renew_on">自动续期已开启（%1$s）</string>
     <string name="account_auto_renew_off">自动续期未开启</string>
     <!-- 账号卡片的状态行:登录状态 · 自动续期状态（· 上次失败原因） -->
     <string name="account_status">%1$s · %2$s</string>
     <string name="account_status_with_reason">%1$s · %2$s · %3$s</string>
-    <!-- 只写原因本身:它前面已经是"未登录 · 自动续期已开启（账号）",再加"上次自动登录:"就重复了 -->
     <string name="auto_renew_last_need_sms">需要验证码</string>
     <string name="auto_renew_last_rejected">密码已失效</string>
     <string name="switch_account_confirm_title">切换账号？</string>
@@ -26,14 +25,21 @@
     <string name="settings_navigation_section">偏好设置</string>
     <string name="settings_qr_brightness_mode">二维码高亮方式</string>
     <string name="qr_brightness_full">全屏最高亮度（传统）</string>
+    <string name="qr_brightness_full_desc">展示二维码时拉到最高亮度</string>
     <string name="qr_brightness_hdr">HDR 局部高亮（实验性）</string>
+    <string name="qr_brightness_hdr_desc">仅提亮二维码白底，减少刺眼</string>
     <string name="qr_brightness_system">跟随系统亮度</string>
+    <string name="qr_brightness_system_desc">不做额外提亮</string>
     <string name="settings_qr_launch_visibility">开屏二维码显示</string>
     <string name="qr_launch_show">打开应用时直接显示</string>
+    <string name="qr_launch_show_desc">启动后立即展示，方便直接扫码</string>
     <string name="qr_launch_hide">打开应用时先隐藏</string>
+    <string name="qr_launch_hide_desc">启动后轻触卡片显示，防旁人窥见</string>
     <string name="settings_back_mode">返回退出方式</string>
     <string name="settings_back_single">单次退出</string>
+    <string name="settings_back_single_desc">按一次返回键立即退出</string>
     <string name="settings_back_double">双击防误触退出</string>
+    <string name="settings_back_double_desc">连续按两次返回键退出，推荐</string>
     <string name="back_press_again">再按一次退出</string>
 
     <string name="settings_about_section">软件更新</string>
@@ -42,10 +48,8 @@
 
     <!-- 二维码与状态 -->
     <string name="qr_hidden_placeholder">点击显示二维码</string>
-    <string name="qr_valid_no_expiry">二维码有效</string>
     <string name="fetching_qr">正在获取二维码…</string>
     <string name="not_logged_in_placeholder">未登录统一身份认证</string>
-    <string name="status_not_logged_in">未登录</string>
     <string name="login_expired">登录已过期，请重新登录</string>
     <string name="network_retry">网络异常，重试中…</string>
 
@@ -53,7 +57,8 @@
     <string name="balance_label">余额</string>
     <string name="balance_format">¥ %1$s</string>
     <string name="balance_unknown">¥ --</string>
-    <string name="balance_loading">¥ 加载中</string>
+    <string name="balance_loading">¥ 加载中…</string>
+    <string name="balance_login_required">登录后查询</string>
     <string name="refresh_balance">刷新余额</string>
     <string name="balance_refresh_failed">余额刷新失败，请稍后重试</string>
     <string name="balance_session_expired">登录已过期，重新登录后才能查询余额</string>
@@ -64,20 +69,19 @@
     <string name="login_toolbar_title">统一身份认证登录</string>
     <string name="login_success_entering">登录成功，正在进入…</string>
 
-    <!-- 原生登录表单(阶段二:交互登录不再套 WebView,与静默续期共用 CasAuthClient) -->
+    <!-- 原生登录表单 -->
     <string name="login_card_title">统一身份认证</string>
     <string name="login_error_title">登录失败</string>
-    <string name="login_intro">使用统一身份认证账号登录，密码只发给学校服务器。</string>
-    <string name="login_username_hint">工号/学号</string>
+    <string name="login_intro">使用统一身份认证账号登录</string>
+    <string name="login_username_hint">工号 / 学号</string>
     <string name="login_password_hint">密码</string>
     <string name="login_submit">登录</string>
-    <string name="login_save_credentials">保存账号密码，自动续期</string>
+    <string name="login_save_credentials">保存账号密码</string>
     <string name="login_loading_form">正在打开统一身份认证登录页…</string>
     <string name="login_signing_in">正在登录…</string>
     <string name="login_verifying">正在校验登录结果…</string>
     <string name="login_retry">重试</string>
-    <string name="login_web_compat">网页登录（兼容模式）</string>
-    <string name="login_web_compat_note">原生登录不可用时的备用入口</string>
+    <string name="login_web_compat">无法登录？点击此处登录</string>
     <string name="login_error_empty_username">请输入工号/学号</string>
     <string name="login_error_empty_password">请输入密码</string>
     <string name="login_error_bad_credentials">账号或密码不正确</string>
@@ -89,7 +93,7 @@
 
     <!-- 原生二次验证(图形码 + 短信/邮箱码) -->
     <string name="login_2fa_title">二次验证</string>
-    <string name="login_2fa_hint">先填图形验证码，再获取并填写短信验证码。短信只在你点按钮时发出。</string>
+    <string name="login_2fa_hint">填写图形验证码后获取短信验证码</string>
     <string name="login_2fa_captcha_hint">图形验证码</string>
     <string name="login_2fa_captcha_refresh">换一张</string>
     <string name="login_2fa_captcha_failed">图形验证码加载失败，点“换一张”重试</string>
@@ -108,23 +112,23 @@
     <string name="login_2fa_expired">验证已失效，请重新登录</string>
     <string name="login_2fa_unsupported">学校要求的验证方式暂不支持，请改用网页登录</string>
 
-    <!-- 在线更新:下载源不再让用户选,直连优先、5 秒无响应才转镜像测速 -->
+    <!-- 在线更新 -->
     <string name="settings_check_update">检查更新</string>
     <string name="update_checking">正在检查更新…</string>
     <string name="update_up_to_date">已是最新版本（v%1$s）</string>
     <string name="update_available">发现新版本 v%1$s（%2$s）</string>
     <string name="update_check_failed">检查失败：%1$s</string>
-    <string name="update_download">下载并安装</string>
-    <string name="update_resume">继续下载并安装</string>
+    <string name="update_download">下载更新</string>
+    <string name="update_resume">继续下载</string>
     <string name="update_pause">暂停</string>
     <string name="update_install">安装更新</string>
     <string name="update_download_failed">下载失败：%1$s</string>
-    <string name="update_downloaded">已下载 v%1$s，点击安装</string>
+    <string name="update_downloaded">✓ 已下载 v%1$s</string>
     <string name="update_paused">已暂停（已下载 %1$s）</string>
 
     <!-- [?] 按需说明文案 -->
     <string name="help_main_title">E码通使用说明</string>
-    <string name="help_main_message">1. 自动提亮：出示二维码时自动调到最高亮度，便于闸机识别。\n\n2. 隐私防窥：轻触二维码卡片可隐藏，再轻触恢复显示。\n\n3. 自动续期：二维码失效前会在前台自动刷新。</string>
+    <string name="help_main_message">1. 自动提亮：出示二维码时自动调到最高亮度，便于闸机识别。\n\n2. 隐私防窥：轻触二维码卡片可隐藏，再轻触恢复显示。\n\n3. 自动续期：二维码失效前会在前台自动刷新。\n\n4. 余额与充值：轻触余额刷新当前余额，长按余额（或在设置页点击“校园卡充值”）可快速充值。</string>
 
     <string name="help_back_mode_title">返回退出方式说明</string>
     <string name="help_back_mode_message">1. 双击防误触退出（推荐）：连续按两次返回键才退出，防止扫码时手势误关。\n\n2. 单次退出：按一次返回键即刻退出。</string>
@@ -140,110 +144,45 @@
     <string name="silent_login_failed">自动续期失败，请手动登录</string>
 
     <string name="help_credential_title">账号与自动续期说明</string>
-    <string name="help_credential_message">1. 为什么需要：统一身份认证票据（CASTGC）只有 2 小时寿命且无法续期。过期后二维码仍可用，但“余额”需要重新登录才能恢复。\n\n2. 开启方式：登录时勾选“保存账号密码，自动续期”。仅在登录成功后保存，取消勾选并登录成功即关闭。密码由系统密钥库（AndroidKeyStore）加密保存，应用数据不参与系统备份。\n\n3. 工作方式：票据失效时在后台自动重新登录，成功后立即恢复余额与二维码。它始终使用保存的那个账号。\n\n4. 需要二次验证时：应用会停下并把验证页交给你填——它不会替你发短信，也不会反复尝试。密码若已更改，连续失败两次后自动停止并清除保存的密码。</string>
+    <string name="help_credential_message">1. 为什么需要：统一身份认证票据（CASTGC）只有 2 小时寿命且无法续期。过期后二维码仍可用，但“余额”需要重新登录才能恢复。\n\n2. 开启方式：登录时开启“保存账号密码”。仅在登录成功后保存，关闭并登录成功即停止自动续期。密码由系统密钥库（AndroidKeyStore）加密保存，应用数据不参与系统备份。\n\n3. 工作方式：票据失效时在后台自动重新登录，成功后立即恢复余额与二维码。它始终使用保存的那个账号。\n\n4. 需要二次验证时：应用会停下并把验证页交给你填——它不会替你发短信，也不会反复尝试。密码若已更改，连续失败两次后自动停止并清除保存的密码。</string>
 
-    <!-- 外观与布局编辑模式 -->
-    <string name="help_appearance_title">外观与布局编辑说明</string>
-    <string name="help_appearance_message">1. 进入编辑模式：设置页点“进入编辑模式”，主界面会出现一个可拖动的悬浮设置卡；点标题栏左侧箭头可收成一条，再点一下展开。
-
-2. 三栏：背景 / 二维码 / 余额。也可以直接点主界面上的二维码卡片或余额胶囊，自动跳进对应栏目。
-
-3. 手势与吸附：
-- 背景：导入后默认居中填满全屏；放大后才能单指移动、双指等比缩放，图片边缘贴住屏幕边缘时会自动吸附，不会露出底色。
-- 二维码：按住卡片可移动（吸附屏幕中轴与黄金分割线），拖右下角圆点等比缩放。
-- 余额：按住胶囊拖动，靠近二维码水平中轴或推荐间距时自动吸附。
-
-4. 二维码的白底：白底是扫码静区与 HDR 高亮的前提，不能去掉。“白底留白”决定这圈白留多宽 —— 留得越窄白底裹得越紧，能开的圆角也越小（圆角弧不能切到定位角，上限约是留白的三倍）；“卡片边距”是白底之外那圈卡色的宽度，决定白底离卡片边缘有多远。
-
-5. 颜色：色板里的常用色点一下即选中；想要别的颜色，点那排右侧的“自定义”用选色卡调（色相 / 饱和度 / 明度）。卡片边框颜色、余额背景与文字颜色同样支持；“跟随主题”表示交回系统主题色。透明度不在这里调，仍由“卡片透明度 / 背景不透明度”滑块统一管。
-
-6. 液态玻璃：需要先导入背景图。开启后卡片是真的高斯模糊玻璃（Android 12 及以上），颜色比背景更饱和、边缘带一道高光，“玻璃清晰度”越低越糊越透。标题、顶栏图标与卡片上的文字会自动按背景明暗变黑或变白。
-
-7. 显示状态提示：二维码上方那颗“二维码有效”的小药丸可以关掉，只留干净的卡片。
-
-8. 悬浮卡可拖到屏幕左/右边缘停靠，位置与收起状态都会被记住，避免挡住正在调整的组件。
-
-9. 完成：点悬浮卡右上角“完成”保存全部排版与样式，按返回键的效果相同。随时可在设置页“恢复默认”回到原生排版。</string>
-    <string name="reset_appearance_confirm_title">恢复默认外观与排版？</string>
-    <string name="reset_appearance_confirm_message">将清除自定义背景壁纸以及对二维码、余额组件的所有个性化位置与样式定制，恢复为原生默认排版。</string>
-    <string name="reset_appearance_success">已恢复默认排版与外观</string>
-
-    <string name="settings_appearance_section">外观与组件布局</string>
-    <string name="settings_appearance_desc">在主界面自由拖拽、缩放、配置壁纸与组件样式</string>
-    <string name="settings_appearance_enter">进入编辑模式</string>
-    <string name="settings_appearance_reset">恢复默认</string>
-
-    <!-- 悬浮编辑卡 -->
-    <string name="edit_panel_title">布局编辑</string>
-    <string name="edit_panel_done">完成</string>
-    <string name="edit_panel_minimize_desc">收起面板</string>
-    <string name="edit_panel_expand_desc">展开面板</string>
-    <string name="edit_panel_drag_desc">拖动可移动面板</string>
-    <string name="edit_panel_minimized_title">编辑中</string>
-    <string name="edit_tab_bg">背景</string>
-    <string name="edit_tab_qr">二维码</string>
-    <string name="edit_tab_balance">余额</string>
-
-    <!-- 背景栏 -->
-    <string name="edit_bg_pick">从相册导入图片</string>
-    <string name="edit_bg_clear">清除背景</string>
-    <string name="edit_bg_dim">背景暗化度</string>
-    <string name="edit_bg_scale">背景缩放</string>
-    <string name="edit_bg_cleared">已清除背景</string>
-    <string name="edit_bg_applied">背景图片已应用</string>
-    <string name="edit_bg_failed">图片加载失败</string>
-    <string name="edit_bg_zoom_first">先放大图片，才能移动它</string>
-
-    <!-- 二维码栏 -->
-    <string name="edit_qr_alpha">卡片透明度</string>
-    <string name="edit_qr_clarity">玻璃清晰度</string>
-    <string name="edit_qr_radius">卡片圆角</string>
-    <string name="edit_qr_padding">卡片边距</string>
-    <string name="edit_qr_plate_margin">白底留白</string>
-    <string name="edit_qr_frosted">液态玻璃质感</string>
-    <string name="edit_qr_resize_desc">拖动可缩放二维码卡片</string>
-    <string name="edit_qr_frosted_no_wallpaper">液态玻璃需要先在“背景”栏导入一张图片</string>
-    <string name="edit_qr_dot_color">码点颜色</string>
-    <string name="edit_qr_card_color">卡片颜色</string>
-    <string name="edit_qr_stroke_color">卡片边框颜色</string>
-    <string name="edit_qr_status_visible">显示状态提示</string>
-    <string name="edit_qr_dot_style">码点造型</string>
-    <string name="edit_qr_style_square">方块</string>
-    <string name="edit_qr_style_round">圆点</string>
-    <string name="edit_qr_style_rounded">圆角</string>
-    <string name="edit_qr_style_liquid">液态</string>
-    <string name="edit_qr_reset_pos">恢复默认位置</string>
-    <string name="edit_qr_contrast_warning">码点与卡片颜色太接近，可能扫不出来</string>
-
-    <!-- 余额栏 -->
-    <string name="edit_balance_alpha">背景不透明度</string>
-    <string name="edit_balance_radius">圆角</string>
-    <string name="edit_balance_frosted">液态玻璃质感</string>
-    <string name="edit_balance_visible">常驻显示余额</string>
-    <string name="edit_balance_bg_color">背景颜色</string>
-    <string name="edit_balance_text_color">文字颜色</string>
-    <string name="edit_balance_stroke_color">边框颜色</string>
-    <string name="edit_balance_reset_pos">恢复默认位置</string>
-
-    <!-- 编辑模式通用 -->
-    <string name="edit_follow_theme">跟随主题</string>
-    <string name="edit_color_transparent">透明</string>
-    <string name="edit_color_custom">自定义</string>
-    <string name="edit_color_confirm">确定</string>
-    <string name="edit_color_cancel">取消</string>
-    <string name="edit_color_hue">色相</string>
-    <string name="edit_color_saturation">饱和度</string>
-    <string name="edit_color_brightness">明度</string>
-    <string name="edit_entered">已进入编辑模式，可直接点击组件或拖动调节</string>
-    <string name="edit_saved">外观与排版已保存</string>
-    <string name="edit_snap_screen_center">已吸附屏幕中轴</string>
-    <string name="edit_snap_golden">已吸附黄金分割线</string>
-    <string name="edit_snap_qr_center">已居中对齐二维码</string>
-    <string name="edit_snap_recommended_gap">已吸附推荐间距</string>
-    <string name="edit_snap_bg_horizontal">已吸附左右边界</string>
-    <string name="edit_snap_bg_vertical">已吸附上下边界</string>
-    <string name="edit_snap_bg_center">背景已居中</string>
-    <string name="edit_value_percent">%1$d%%</string>
-    <string name="edit_value_dp">%1$ddp</string>
-    <string name="edit_value_scale">%1$.1fx</string>
+    <!-- 校园卡充值 -->
+    <string name="recharge_title">校园卡充值</string>
+    <string name="recharge_amount_label">充值金额</string>
+    <string name="recharge_amount_hint">0.01～1000 元</string>
+    <string name="recharge_amount_input_hint">0.00</string>
+    <string name="recharge_preset_20">¥20</string>
+    <string name="recharge_preset_50">¥50</string>
+    <string name="recharge_preset_100">¥100</string>
+    <string name="recharge_preset_200">¥200</string>
+    <string name="recharge_preset_20_value">20</string>
+    <string name="recharge_preset_50_value">50</string>
+    <string name="recharge_preset_100_value">100</string>
+    <string name="recharge_preset_200_value">200</string>
+    <string name="recharge_method_label">支付方式</string>
+    <string name="recharge_method_alipay">支付宝</string>
+    <string name="recharge_method_wechat">微信支付</string>
+    <string name="recharge_pay_now">立即充值</string>
+    <string name="recharge_pay_by_qr">改用扫码支付</string>
+    <string name="recharge_error_amount">请输入 0.01～1000 之间的金额（最多两位小数）</string>
+    <string name="recharge_need_login">登录态已过期，请先重新登录</string>
+    <string name="recharge_h5_fallback">H5 通道暂不可用（%1$s），可改用扫码支付</string>
+    <string name="recharge_alipay_not_installed">未检测到支付宝客户端，可改用扫码支付</string>
+    <string name="recharge_wechat_not_installed">未检测到微信客户端，可改用扫码支付</string>
+    <string name="recharge_launch_app_failed">拉起支付应用失败，可改用扫码支付</string>
+    <string name="recharge_qr_render_failed">支付二维码生成失败，请重试</string>
+    <string name="recharge_waiting_title">等待支付确认</string>
+    <string name="recharge_waiting_title_with_method">等待%1$s完成</string>
+    <string name="recharge_order_no_format">订单号 %1$s</string>
+    <string name="recharge_qr_order_format">¥ %1$s · %2$s</string>
+    <string name="recharge_check_paid">已完成支付</string>
+    <string name="recharge_back_to_input">返回修改</string>
+    <string name="recharge_qr_title">扫码完成支付</string>
+    <string name="recharge_qr_hint">保存后可在微信「扫一扫」选择相册支付</string>
+    <string name="recharge_save_qr">保存二维码到相册</string>
+    <string name="recharge_save_qr_ok">已保存到相册（Pictures/NEU-Ecode）</string>
+    <string name="recharge_save_qr_failed">保存失败，请截图后扫码</string>
+    <string name="recharge_save_qr_permission_denied">未授予存储权限，请截图后扫码</string>
+    <string name="recharge_not_paid_yet">暂未查询到付款成功记录，请稍后再试</string>
+    <string name="recharge_success">充值成功，正在刷新余额</string>
 </resources>

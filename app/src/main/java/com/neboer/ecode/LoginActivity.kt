@@ -7,7 +7,7 @@ import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.view.inputmethod.EditorInfo
-import android.widget.CheckBox
+import android.widget.CompoundButton
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
@@ -107,10 +107,11 @@ class LoginActivity : AppCompatActivity() {
     private lateinit var groupSecondFactor: View
     private lateinit var groupLoadError: View
     private lateinit var progressLogin: LinearProgressIndicator
+    private lateinit var bannerLoginProgress: View
     private lateinit var tvLoginProgress: TextView
     private lateinit var etUsername: TextInputEditText
     private lateinit var etPassword: TextInputEditText
-    private lateinit var cbSaveCredentials: CheckBox
+    private lateinit var cbSaveCredentials: CompoundButton
     private lateinit var tvError: TextView
     private lateinit var btnLogin: MaterialButton
     private lateinit var ivCaptcha: ImageView
@@ -142,6 +143,7 @@ class LoginActivity : AppCompatActivity() {
         }
 
         progressLogin = findViewById(R.id.progressLogin)
+        bannerLoginProgress = findViewById(R.id.bannerLoginProgress)
         tvLoginProgress = findViewById(R.id.tvLoginProgress)
         groupCredentials = findViewById(R.id.groupCredentials)
         groupSecondFactor = findViewById(R.id.groupSecondFactor)
@@ -174,6 +176,8 @@ class LoginActivity : AppCompatActivity() {
         btnRestartLogin.setOnClickListener {
             Log.i(TAG, "用户选择换个账号重新登录,重取一张登录表单")
             secondFactor = null
+            pendingUsername = null
+            pendingPassword = null
             loadLoginForm()
         }
         btnRetry.setOnClickListener { loadLoginForm() }
@@ -589,12 +593,12 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private fun showCredentialsError(message: String?) {
-        tvError.text = message.orEmpty()
+        tvError.text = if (message.isNullOrEmpty()) "" else "• $message"
         tvError.visibility = if (message.isNullOrEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun show2faError(message: String?) {
-        tv2faError.text = message.orEmpty()
+        tv2faError.text = if (message.isNullOrEmpty()) "" else "• $message"
         tv2faError.visibility = if (message.isNullOrEmpty()) View.GONE else View.VISIBLE
     }
 
@@ -608,7 +612,7 @@ class LoginActivity : AppCompatActivity() {
         busy = value
         progressLogin.visibility = if (value) View.VISIBLE else View.GONE
         tvLoginProgress.text = status.orEmpty()
-        tvLoginProgress.visibility = if (value && !status.isNullOrEmpty()) View.VISIBLE else View.GONE
+        bannerLoginProgress.visibility = if (value && !status.isNullOrEmpty()) View.VISIBLE else View.GONE
         btnLogin.isEnabled = !value
         etUsername.isEnabled = !value
         etPassword.isEnabled = !value

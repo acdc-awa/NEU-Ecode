@@ -1,14 +1,17 @@
 package com.neboer.ecode
 
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Typeface
 import android.os.Bundle
 import android.util.Log
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageButton
-import android.widget.ProgressBar
-import android.widget.RadioGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -16,10 +19,12 @@ import androidx.core.view.updatePadding
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.radiobutton.MaterialRadioButton
-import com.google.android.material.textfield.MaterialAutoCompleteTextView
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.shape.ShapeAppearanceModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -38,13 +43,19 @@ class SettingsActivity : AppCompatActivity() {
         DOWNLOADING, PAUSED, FAILED, DOWNLOADED,
     }
 
+    private data class SheetOption(
+        val title: String,
+        val subtitle: String,
+    )
+
+    private lateinit var settings: AppSettings
     private lateinit var downloader: ApkUpdateDownloader
 
     private var currentVersion = ""
     private var latestRelease: ReleaseInfo? = null
     private var uiState = UpdateUiState.IDLE
-    private var lastMessage = "" // CHECK_FAILED / FAILED 时的错误信息
-    private var speedEma = 0.0 // 下载速度指数平滑(B/s)
+    private var lastMessage = ""
+    private var speedEma = 0.0
     private var lastProgressBytes = 0L
     private var lastProgressTime = 0L
 
@@ -52,14 +63,18 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var btnCheckUpdate: MaterialButton
     private lateinit var tvUpdateStatus: TextView
     private lateinit var tvChangelog: TextView
-    private lateinit var progressDownload: ProgressBar
+    private lateinit var progressDownload: LinearProgressIndicator
     private lateinit var tvProgress: TextView
     private lateinit var btnUpdateAction: MaterialButton
+    private lateinit var btnRecharge: MaterialButton
     private lateinit var btnAccount: MaterialButton
     private lateinit var tvAccountStatus: TextView
 
+    private lateinit var tvQrBrightnessValue: TextView
+    private lateinit var tvQrLaunchValue: TextView
+    private lateinit var tvBackModeValue: TextView
+
     private val downloadListener = object : ApkUpdateDownloader.Listener {
-        // 回调已由下载器投递到主线程
         override fun onProgress(bytes: Long, total: Long) {
             val release = latestRelease ?: return
             val size = if (total > 0) total else release.apkSize
@@ -79,8 +94,8 @@ class SettingsActivity : AppCompatActivity() {
             }
             tvProgress.text = buildString {
                 if (size > 0) {
+                    append("${(bytes * 100 / size).coerceAtMost(100)}% · ")
                     append("${formatBytes(bytes)} / ${formatBytes(size)}")
-                    append(" · ${(bytes * 100 / size).coerceAtMost(100)}%")
                 } else {
                     append(formatBytes(bytes))
                 }
@@ -91,9 +106,6 @@ class SettingsActivity : AppCompatActivity() {
         override fun onCompleted(apkFile: File) {
             uiState = UpdateUiState.DOWNLOADED
             renderUpdateUi()
-            // 一键"下载并安装":下完当场拉起系统安装器,不再让用户点第二次。
-            // 页面已经不在前台时不拉 —— Android 10+ 会吞掉后台启动 Activity 的请求,
-            // 安装器根本不会出现;这时停在 DOWNLOADED,由按钮承接(包已在本地,点一下即装,不重下)
             if (!isFinishing && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                 installApk()
             }
@@ -110,7 +122,6 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
 
-        // 边到边沉浸式适配
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootSettingsLayout)) { view, insets ->
             val statusBarInsets = insets.getInsets(WindowInsetsCompat.Type.statusBars())
             val navBarInsets = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
@@ -123,64 +134,29 @@ class SettingsActivity : AppCompatActivity() {
             finish()
         }
 
-        val settings = AppSettings(this)
+        settings = AppSettings(this)
 
-        val radioSingle: MaterialRadioButton = findViewById(R.id.radioSingle)
-        val radioDouble: MaterialRadioButton = findViewById(R.id.radioDouble)
-        radioSingle.isChecked = settings.backPressMode == BackPressMode.SINGLE
-        radioDouble.isChecked = settings.backPressMode == BackPressMode.DOUBLE
-
-        findViewById<RadioGroup>(R.id.radioGroupBackMode).setOnCheckedChangeListener { _, id ->
-            settings.backPressMode = when (id) {
-                R.id.radioSingle -> BackPressMode.SINGLE
-                else -> BackPressMode.DOUBLE
-            }
-        }
-
-        // 账号卡片统一管"登录状态 + 自动续期状态"。自动续期没有自己的开关:它就是登录页上
-        // 那个"保存账号密码"勾选框,这里只把结果显示出来 —— 一个功能只有一个开关
+        // 账号卡片
         tvAccountStatus = findViewById(R.id.tvAccountStatus)
+        btnRecharge = findViewById(R.id.btnRecharge)
+        btnRecharge.setOnClickListener {
+            startActivity(Intent(this, RechargeActivity::class.java))
+        }
         btnAccount = findViewById(R.id.btnSwitchAccount)
         btnAccount.setOnClickListener { confirmAccountAction() }
         findViewById<ImageButton>(R.id.btnHelpAccount).setOnClickListener {
             showHelpDialog(R.string.help_credential_title, R.string.help_credential_message)
         }
 
-        // 二维码高亮方式: 全屏最高亮度(默认,传统) / HDR局部高亮(实验性) / 跟随系统亮度
-        val ddlQrBrightness: MaterialAutoCompleteTextView = findViewById(R.id.ddlQrBrightness)
-        val qrBrightnessLabels = listOf(
-            getString(R.string.qr_brightness_full),
-            getString(R.string.qr_brightness_hdr),
-            getString(R.string.qr_brightness_system),
-        )
-        val qrBrightnessModes = listOf(
-            QrBrightnessMode.FULL,
-            QrBrightnessMode.HDR,
-            QrBrightnessMode.SYSTEM,
-        )
-        ddlQrBrightness.setSimpleItems(qrBrightnessLabels.toTypedArray())
-        val selectedIndex = qrBrightnessModes.indexOf(settings.qrBrightnessMode).coerceAtLeast(0)
-        ddlQrBrightness.setText(qrBrightnessLabels[selectedIndex], false)
-        ddlQrBrightness.setOnItemClickListener { _, _, position, _ ->
-            settings.qrBrightnessMode = qrBrightnessModes[position]
-            Log.i(TAG, "二维码高亮方式切换为: ${qrBrightnessLabels[position]}")
-        }
+        // 偏好设置分段行:统一点击弹出 BottomSheet
+        tvQrBrightnessValue = findViewById(R.id.tvQrBrightnessValue)
+        tvQrLaunchValue = findViewById(R.id.tvQrLaunchValue)
+        tvBackModeValue = findViewById(R.id.tvBackModeValue)
 
-        // 开屏二维码显示: 打开应用时直接显示还是先隐藏(会话内点卡片切换不持久化,开屏仍按此偏好)
-        val ddlQrLaunch: MaterialAutoCompleteTextView = findViewById(R.id.ddlQrLaunchVisibility)
-        val qrLaunchLabels = listOf(
-            getString(R.string.qr_launch_show),
-            getString(R.string.qr_launch_hide),
-        )
-        ddlQrLaunch.setSimpleItems(qrLaunchLabels.toTypedArray())
-        ddlQrLaunch.setText(
-            if (settings.qrShowOnLaunch) qrLaunchLabels[0] else qrLaunchLabels[1],
-            false
-        )
-        ddlQrLaunch.setOnItemClickListener { _, _, position, _ ->
-            settings.qrShowOnLaunch = position == 0
-            Log.i(TAG, "开屏二维码显示切换为: ${qrLaunchLabels[position]}")
-        }
+        findViewById<View>(R.id.rowQrBrightness).setOnClickListener { openQrBrightnessSheet() }
+        findViewById<View>(R.id.rowQrLaunch).setOnClickListener { openQrLaunchSheet() }
+        findViewById<View>(R.id.rowBackMode).setOnClickListener { openBackModeSheet() }
+        renderPreferenceValues()
 
         currentVersion = try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0"
@@ -206,42 +182,160 @@ class SettingsActivity : AppCompatActivity() {
                 else -> Unit
             }
         }
+    }
 
-        // 绑定各个 [?] 极简问号说明按钮
-        findViewById<ImageButton>(R.id.btnHelpQrBrightness).setOnClickListener {
-            showHelpDialog(R.string.help_qr_brightness_title, R.string.help_qr_brightness_message)
-        }
-        findViewById<ImageButton>(R.id.btnHelpQrLaunch).setOnClickListener {
-            showHelpDialog(R.string.help_qr_launch_title, R.string.help_qr_launch_message)
-        }
-        findViewById<ImageButton>(R.id.btnHelpBackMode).setOnClickListener {
-            showHelpDialog(R.string.help_back_mode_title, R.string.help_back_mode_message)
-        }
-
-        // 外观与布局编辑模式
-        findViewById<MaterialButton>(R.id.btnEnterEditMode).setOnClickListener {
-            val intent = Intent(this, MainActivity::class.java).apply {
-                putExtra(MainActivity.EXTRA_EDIT_MODE, true)
-                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+    private fun renderPreferenceValues() {
+        tvQrBrightnessValue.text = getString(
+            when (settings.qrBrightnessMode) {
+                QrBrightnessMode.FULL -> R.string.qr_brightness_full
+                QrBrightnessMode.HDR -> R.string.qr_brightness_hdr
+                QrBrightnessMode.SYSTEM -> R.string.qr_brightness_system
             }
-            startActivity(intent)
+        )
+        tvQrLaunchValue.text = getString(
+            if (settings.qrShowOnLaunch) R.string.qr_launch_show else R.string.qr_launch_hide
+        )
+        tvBackModeValue.text = getString(
+            if (settings.backPressMode == BackPressMode.DOUBLE) {
+                R.string.settings_back_double
+            } else {
+                R.string.settings_back_single
+            }
+        )
+    }
+
+    private fun openQrBrightnessSheet() {
+        val modes = listOf(QrBrightnessMode.FULL, QrBrightnessMode.HDR, QrBrightnessMode.SYSTEM)
+        val options = listOf(
+            SheetOption(getString(R.string.qr_brightness_full), getString(R.string.qr_brightness_full_desc)),
+            SheetOption(getString(R.string.qr_brightness_hdr), getString(R.string.qr_brightness_hdr_desc)),
+            SheetOption(getString(R.string.qr_brightness_system), getString(R.string.qr_brightness_system_desc)),
+        )
+        val currentIdx = modes.indexOf(settings.qrBrightnessMode).coerceAtLeast(0)
+        showOptionPickerSheet(
+            title = getString(R.string.settings_qr_brightness_mode),
+            options = options,
+            selectedIndex = currentIdx,
+            helpTitleRes = R.string.help_qr_brightness_title,
+            helpMessageRes = R.string.help_qr_brightness_message,
+        ) { index ->
+            settings.qrBrightnessMode = modes[index]
+            Log.i(TAG, "二维码高亮方式切换为: ${options[index].title}")
+            renderPreferenceValues()
         }
-        findViewById<MaterialButton>(R.id.btnResetAppearance).setOnClickListener {
-            MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.reset_appearance_confirm_title)
-                .setMessage(R.string.reset_appearance_confirm_message)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.help_action_got_it) { _, _ ->
-                    settings.resetLayoutDefaults()
-                    // 壁纸文件与偏好一起清掉,否则"恢复默认"后重进编辑模式还能看到旧壁纸
-                    File(filesDir, AppearanceEditor.WALLPAPER_FILE).delete()
-                    Toast.makeText(this, R.string.reset_appearance_success, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun openQrLaunchSheet() {
+        val options = listOf(
+            SheetOption(getString(R.string.qr_launch_show), getString(R.string.qr_launch_show_desc)),
+            SheetOption(getString(R.string.qr_launch_hide), getString(R.string.qr_launch_hide_desc)),
+        )
+        val currentIdx = if (settings.qrShowOnLaunch) 0 else 1
+        showOptionPickerSheet(
+            title = getString(R.string.settings_qr_launch_visibility),
+            options = options,
+            selectedIndex = currentIdx,
+            helpTitleRes = R.string.help_qr_launch_title,
+            helpMessageRes = R.string.help_qr_launch_message,
+        ) { index ->
+            settings.qrShowOnLaunch = index == 0
+            Log.i(TAG, "开屏二维码显示切换为: ${options[index].title}")
+            renderPreferenceValues()
+        }
+    }
+
+    private fun openBackModeSheet() {
+        // 推荐的双击防误触排在首位，与设计稿一致
+        val modes = listOf(BackPressMode.DOUBLE, BackPressMode.SINGLE)
+        val options = listOf(
+            SheetOption(getString(R.string.settings_back_double), getString(R.string.settings_back_double_desc)),
+            SheetOption(getString(R.string.settings_back_single), getString(R.string.settings_back_single_desc)),
+        )
+        val currentIdx = modes.indexOf(settings.backPressMode).coerceAtLeast(0)
+        showOptionPickerSheet(
+            title = getString(R.string.settings_back_mode),
+            options = options,
+            selectedIndex = currentIdx,
+            helpTitleRes = R.string.help_back_mode_title,
+            helpMessageRes = R.string.help_back_mode_message,
+        ) { index ->
+            settings.backPressMode = modes[index]
+            Log.i(TAG, "返回退出方式切换为: ${options[index].title}")
+            renderPreferenceValues()
+        }
+    }
+
+    private fun showOptionPickerSheet(
+        title: String,
+        options: List<SheetOption>,
+        selectedIndex: Int,
+        helpTitleRes: Int,
+        helpMessageRes: Int,
+        onSelected: (Int) -> Unit,
+    ) {
+        val dialog = BottomSheetDialog(this)
+        val inflater = LayoutInflater.from(this)
+        val contentView = inflater.inflate(
+            R.layout.bottom_sheet_option_picker,
+            findViewById<ViewGroup>(android.R.id.content),
+            false,
+        )
+
+        contentView.findViewById<TextView>(R.id.tvSheetTitle).text = title
+        contentView.findViewById<ImageButton>(R.id.btnSheetHelp).setOnClickListener {
+            showHelpDialog(helpTitleRes, helpMessageRes)
+        }
+
+        val container = contentView.findViewById<LinearLayout>(R.id.containerSheetOptions)
+        val gapPx = (4 * resources.displayMetrics.density).toInt()
+        options.forEachIndexed { index, option ->
+            val itemView = inflater.inflate(R.layout.item_sheet_option, container, false) as MaterialCardView
+            val shapeStyleRes = when {
+                options.size == 1 -> R.style.ShapeAppearance_Ecode_SheetOption_Single
+                index == 0 -> R.style.ShapeAppearance_Ecode_SheetOption_Top
+                index == options.lastIndex -> R.style.ShapeAppearance_Ecode_SheetOption_Bottom
+                else -> R.style.ShapeAppearance_Ecode_SheetOption_Middle
+            }
+            itemView.shapeAppearanceModel = ShapeAppearanceModel.builder(this, 0, shapeStyleRes).build()
+            if (index < options.lastIndex) {
+                val params = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    bottomMargin = gapPx
                 }
-                .show()
+                itemView.layoutParams = params
+            }
+
+            val selected = index == selectedIndex
+            val tvTitle = itemView.findViewById<TextView>(R.id.tvOptionTitle)
+            val tvSubtitle = itemView.findViewById<TextView>(R.id.tvOptionSubtitle)
+            val ivCheck = itemView.findViewById<ImageView>(R.id.ivOptionCheck)
+
+            tvTitle.text = option.title
+            tvSubtitle.text = option.subtitle
+
+            if (selected) {
+                itemView.setCardBackgroundColor(getColor(R.color.md_theme_primary_container))
+                tvTitle.setTextColor(getColor(R.color.md_theme_on_primary_container))
+                tvTitle.setTypeface(null, Typeface.BOLD)
+                ivCheck.visibility = View.VISIBLE
+            } else {
+                itemView.setCardBackgroundColor(getColor(R.color.quiet_well))
+                tvTitle.setTextColor(getColor(R.color.md_theme_on_surface))
+                tvTitle.setTypeface(null, Typeface.NORMAL)
+                ivCheck.visibility = View.INVISIBLE
+            }
+
+            itemView.setOnClickListener {
+                onSelected(index)
+                dialog.dismiss()
+            }
+            container.addView(itemView)
         }
-        findViewById<ImageButton>(R.id.btnHelpAppearance).setOnClickListener {
-            showHelpDialog(R.string.help_appearance_title, R.string.help_appearance_message)
-        }
+
+        dialog.setContentView(contentView)
+        dialog.show()
     }
 
     private fun showHelpDialog(titleRes: Int, messageRes: Int) {
@@ -254,10 +348,7 @@ class SettingsActivity : AppCompatActivity() {
 
     /**
      * 账号按钮 = 登录 / 切换账号。**切换账号是唯一会"清除所有"的动作**:会话 cookie 与
-     * 已保存的账号密码一起清掉,所以它是真正换一个人的出口。因为它现在还会连带关掉自动续期,
-     * 所以先确认一次再做。
-     *
-     * 未登录时按钮就是普通登录,没什么可清的,直接进登录页。
+     * 已保存的账号密码一起清掉,所以它是真正换一个人的出口。
      */
     private fun confirmAccountAction() {
         if (!WebViewCookieJar.hasEcodeSession()) {
@@ -279,55 +370,52 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // 从"安装未知应用"授权页回来后续上安装
         ApkInstaller.resumePendingInstall(this)
         renderAccountState()
     }
 
     /**
-     * 账号卡片:(登录状态 · 自动续期状态) + 一个动作按钮。
-     *
-     * 只有状态、没有开关:自动续期在实现上就是"登录时勾选了保存账号密码",开关就在登录页那个
-     * 勾选框上。再放一个"开启/关闭自动续期"按钮,等于给同一件事开两个入口 —— 而且那个入口
-     * 在"本地 TGT 还活着"时根本走不到输入账密那一步,按下去看着就是坏的。
-     * 账号名可以显示,密码永不外露。
+     * 账号卡片:(登录状态与自动续期状态) + 操作按钮。
+     * 已登录且已存账号时直接以绿色显示学号(对齐精简设计稿);未开启自动续期或未登录时补充状态与原因。
      */
     private fun renderAccountState() {
         val loggedIn = WebViewCookieJar.hasEcodeSession()
-        // load() 会解密一次密码,所以先取一份;username() 单独读是为了兜住"密码已被熔断清掉、
-        // 只剩账号名"那种状态(那时自动续期是关的,但账号名还能用)
         val store = CredentialStore(this)
         val creds = store.load()
         val autoRenew = creds != null
         val savedUser = creds?.username ?: store.username()
 
-        val loginText = getString(if (loggedIn) R.string.account_logged_in else R.string.account_not_logged_in)
-        val renewText = when {
-            autoRenew -> getString(R.string.account_auto_renew_on, savedUser.orEmpty())
-            else -> getString(R.string.account_auto_renew_off)
+        tvAccountStatus.text = when {
+            loggedIn && autoRenew && !savedUser.isNullOrBlank() -> savedUser
+            loggedIn -> getString(
+                R.string.account_status,
+                getString(R.string.account_logged_in),
+                getString(R.string.account_auto_renew_off),
+            )
+            autoRenew -> {
+                val loginText = getString(R.string.account_not_logged_in)
+                val renewText = getString(R.string.account_auto_renew_on, savedUser.orEmpty())
+                val reason = autoRenewFailureReason()
+                if (reason == null) {
+                    getString(R.string.account_status, loginText, renewText)
+                } else {
+                    getString(R.string.account_status_with_reason, loginText, renewText, reason)
+                }
+            }
+            else -> getString(R.string.account_not_logged_in)
         }
-        // 未登录但开着自动续期 = 上一次自动登录没成功,把原因说出来,否则用户只会觉得"没登录"
-        val reason = if (!loggedIn && autoRenew) autoRenewFailureReason() else null
-        tvAccountStatus.text = if (reason == null) {
-            getString(R.string.account_status, loginText, renewText)
-        } else {
-            getString(R.string.account_status_with_reason, loginText, renewText, reason)
-        }
+
         tvAccountStatus.setTextColor(
             getColor(if (loggedIn) R.color.status_pill_text else R.color.md_theme_on_surface_variant)
         )
 
+        btnRecharge.isEnabled = loggedIn
+        btnRecharge.alpha = if (loggedIn) 1.0f else 0.45f
         btnAccount.text = getString(
             if (loggedIn) R.string.settings_switch_account else R.string.settings_login
         )
     }
 
-    /**
-     * 上一次自动登录为什么没成(只解释"需要人工介入"的两种)。
-     *
-     * 这是原来诊断框里那行"上次结果"里唯一对用户有意义的部分:静默续期失败后界面只会变成
-     * "未登录",而原因(要验证码 / 密码被拒)决定了用户该做什么。
-     */
     private fun autoRenewFailureReason(): String? = when (SilentLogin.lastOutcome(this)) {
         "needSecondFactor" -> getString(R.string.auto_renew_last_need_sms)
         "rejected" -> getString(R.string.auto_renew_last_rejected)
@@ -335,8 +423,6 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        // 离开设置页即暂停下载(保留 .part,可断点续传),
-        // 同时防止销毁后残留的下载协程与新页面的下载并发写同一文件
         if (::downloader.isInitialized) downloader.cancel()
         super.onDestroy()
     }
@@ -397,7 +483,6 @@ class SettingsActivity : AppCompatActivity() {
     private fun installApk() {
         val release = latestRelease ?: return
         val apk = findReadyApk(release) ?: run {
-            // 安装包意外丢失,退回可下载状态
             uiState = UpdateUiState.AVAILABLE
             renderUpdateUi()
             return
@@ -405,7 +490,6 @@ class SettingsActivity : AppCompatActivity() {
         ApkInstaller.install(this, apk)
     }
 
-    /** 已下载完成且大小与 release 一致的 APK(大小不符则当作坏文件删掉) */
     private fun findReadyApk(release: ReleaseInfo): File? {
         val apk = ApkUpdateDownloader.downloadedApk(this, release.versionName)
         if (!apk.exists()) return null
@@ -416,55 +500,62 @@ class SettingsActivity : AppCompatActivity() {
         return apk
     }
 
+    private fun styleUpdateActionButton(bgColorRes: Int, fgColorRes: Int) {
+        btnUpdateAction.backgroundTintList = ColorStateList.valueOf(getColor(bgColorRes))
+        btnUpdateAction.setTextColor(getColor(fgColorRes))
+    }
+
     private fun renderUpdateUi() {
         val release = latestRelease
         btnCheckUpdate.isEnabled = uiState != UpdateUiState.CHECKING &&
             uiState != UpdateUiState.DOWNLOADING
 
-        fun showStatus(text: String) {
-            tvUpdateStatus.visibility = TextView.VISIBLE
+        fun showStatus(text: String, colorRes: Int = R.color.md_theme_on_surface) {
+            tvUpdateStatus.visibility = View.VISIBLE
+            tvUpdateStatus.setTextColor(getColor(colorRes))
             tvUpdateStatus.text = text
         }
         fun hideStatus() {
-            tvUpdateStatus.visibility = TextView.GONE
+            tvUpdateStatus.visibility = View.GONE
         }
 
         when (uiState) {
             UpdateUiState.IDLE -> {
                 hideStatus()
-                tvChangelog.visibility = TextView.GONE
-                progressDownload.visibility = ProgressBar.GONE
-                tvProgress.visibility = TextView.GONE
-                btnUpdateAction.visibility = MaterialButton.GONE
+                tvChangelog.visibility = View.GONE
+                progressDownload.visibility = View.GONE
+                tvProgress.visibility = View.GONE
+                btnUpdateAction.visibility = View.GONE
             }
             UpdateUiState.CHECKING -> {
-                showStatus(getString(R.string.update_checking))
-                tvChangelog.visibility = TextView.GONE
-                progressDownload.visibility = ProgressBar.GONE
-                tvProgress.visibility = TextView.GONE
-                btnUpdateAction.visibility = MaterialButton.GONE
+                showStatus(getString(R.string.update_checking), R.color.md_theme_on_surface_variant)
+                tvChangelog.visibility = View.GONE
+                progressDownload.visibility = View.GONE
+                tvProgress.visibility = View.GONE
+                btnUpdateAction.visibility = View.GONE
             }
             UpdateUiState.CHECK_FAILED -> {
-                showStatus(getString(R.string.update_check_failed, lastMessage))
-                tvChangelog.visibility = TextView.GONE
-                progressDownload.visibility = ProgressBar.GONE
-                tvProgress.visibility = TextView.GONE
-                btnUpdateAction.visibility = MaterialButton.GONE
+                showStatus(getString(R.string.update_check_failed, lastMessage), R.color.error_pill_text)
+                tvChangelog.visibility = View.GONE
+                progressDownload.visibility = View.GONE
+                tvProgress.visibility = View.GONE
+                btnUpdateAction.visibility = View.GONE
             }
             UpdateUiState.UP_TO_DATE -> {
-                showStatus(getString(R.string.update_up_to_date, currentVersion))
-                tvChangelog.visibility = TextView.GONE
-                progressDownload.visibility = ProgressBar.GONE
-                tvProgress.visibility = TextView.GONE
-                btnUpdateAction.visibility = MaterialButton.GONE
+                showStatus(getString(R.string.update_up_to_date, currentVersion), R.color.md_theme_on_surface_variant)
+                tvChangelog.visibility = View.GONE
+                progressDownload.visibility = View.GONE
+                tvProgress.visibility = View.GONE
+                btnUpdateAction.visibility = View.GONE
             }
             UpdateUiState.AVAILABLE -> {
                 showStatus(release.availableText())
-                tvChangelog.visibility = if (release?.notes != null) TextView.VISIBLE else TextView.GONE
+                tvChangelog.visibility = if (release?.notes != null) View.VISIBLE else View.GONE
                 tvChangelog.text = release?.notes
-                progressDownload.visibility = ProgressBar.GONE
-                tvProgress.visibility = TextView.GONE
-                btnUpdateAction.visibility = MaterialButton.VISIBLE
+                progressDownload.visibility = View.GONE
+                tvProgress.visibility = View.GONE
+                btnUpdateAction.visibility = View.VISIBLE
+                styleUpdateActionButton(R.color.md_theme_primary, R.color.md_theme_on_primary)
                 val hasPartial = release != null &&
                     ApkUpdateDownloader.partialFile(this, release.versionName).exists()
                 btnUpdateAction.text = getString(
@@ -473,13 +564,14 @@ class SettingsActivity : AppCompatActivity() {
             }
             UpdateUiState.DOWNLOADING -> {
                 showStatus(release.availableText())
-                tvChangelog.visibility = if (release?.notes != null) TextView.VISIBLE else TextView.GONE
+                tvChangelog.visibility = if (release?.notes != null) View.VISIBLE else View.GONE
                 tvChangelog.text = release?.notes
-                progressDownload.visibility = ProgressBar.VISIBLE
+                progressDownload.visibility = View.VISIBLE
                 progressDownload.isIndeterminate = true
-                tvProgress.visibility = TextView.VISIBLE
+                tvProgress.visibility = View.VISIBLE
                 tvProgress.text = formatBytes(0)
-                btnUpdateAction.visibility = MaterialButton.VISIBLE
+                btnUpdateAction.visibility = View.VISIBLE
+                styleUpdateActionButton(R.color.md_theme_primary_container, R.color.md_theme_on_primary_container)
                 btnUpdateAction.text = getString(R.string.update_pause)
             }
             UpdateUiState.PAUSED -> {
@@ -489,42 +581,45 @@ class SettingsActivity : AppCompatActivity() {
                         formatBytes(release?.let { partialProgressBytes(it) } ?: 0L),
                     )
                 )
-                tvChangelog.visibility = TextView.GONE
+                tvChangelog.visibility = View.GONE
                 renderStaticProgress()
-                btnUpdateAction.visibility = MaterialButton.VISIBLE
+                btnUpdateAction.visibility = View.VISIBLE
+                styleUpdateActionButton(R.color.md_theme_primary, R.color.md_theme_on_primary)
                 btnUpdateAction.text = getString(R.string.update_resume)
             }
             UpdateUiState.FAILED -> {
-                showStatus(getString(R.string.update_download_failed, lastMessage))
-                tvChangelog.visibility = TextView.GONE
+                showStatus(getString(R.string.update_download_failed, lastMessage), R.color.error_pill_text)
+                tvChangelog.visibility = View.GONE
                 renderStaticProgress()
-                btnUpdateAction.visibility = MaterialButton.VISIBLE
+                btnUpdateAction.visibility = View.VISIBLE
+                styleUpdateActionButton(R.color.md_theme_primary, R.color.md_theme_on_primary)
                 btnUpdateAction.text = getString(R.string.update_resume)
             }
             UpdateUiState.DOWNLOADED -> {
                 showStatus(
-                    getString(R.string.update_downloaded, release?.versionName ?: currentVersion)
+                    getString(R.string.update_downloaded, release?.versionName ?: currentVersion),
+                    R.color.status_pill_text,
                 )
-                tvChangelog.visibility = TextView.GONE
-                progressDownload.visibility = ProgressBar.GONE
-                tvProgress.visibility = TextView.GONE
-                btnUpdateAction.visibility = MaterialButton.VISIBLE
+                tvChangelog.visibility = View.GONE
+                progressDownload.visibility = View.GONE
+                tvProgress.visibility = View.GONE
+                btnUpdateAction.visibility = View.VISIBLE
+                styleUpdateActionButton(R.color.status_pill_text, R.color.md_theme_on_primary)
                 btnUpdateAction.text = getString(R.string.update_install)
             }
         }
     }
 
-    /** 暂停/失败态:按 .part 大小恢复进度条显示 */
     private fun renderStaticProgress() {
         val release = latestRelease
         val bytes = release?.let { partialProgressBytes(it) } ?: 0L
         val size = release?.apkSize ?: 0L
-        progressDownload.visibility = ProgressBar.VISIBLE
-        tvProgress.visibility = TextView.VISIBLE
+        progressDownload.visibility = View.VISIBLE
+        tvProgress.visibility = View.VISIBLE
         if (size > 0) {
             progressDownload.isIndeterminate = false
             progressDownload.progress = ((bytes * 100) / size).toInt().coerceIn(0, 100)
-            tvProgress.text = "${formatBytes(bytes)} / ${formatBytes(size)} · ${(bytes * 100 / size).coerceAtMost(100)}%"
+            tvProgress.text = "${(bytes * 100 / size).coerceAtMost(100)}% · ${formatBytes(bytes)} / ${formatBytes(size)}"
         } else {
             tvProgress.text = formatBytes(bytes)
         }

@@ -1,45 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Quiet Light Token System (对齐 Penpot 亮色定稿) -->
     <color name="md_theme_primary">#003366</color>
     <color name="md_theme_on_primary">#FFFFFF</color>
-    <color name="md_theme_primary_container">#D6E4F0</color>
-    <color name="md_theme_on_primary_container">#001D36</color>
+    <color name="md_theme_primary_container">#E1EBF5</color>
+    <color name="md_theme_on_primary_container">#0E2A47</color>
     <color name="md_theme_secondary">#535F70</color>
     <color name="md_theme_on_secondary">#FFFFFF</color>
-    <color name="md_theme_background">#F5F7FA</color>
-    <color name="md_theme_on_background">#1C1B1F</color>
+    <color name="md_theme_background">#F2F4F8</color>
+    <color name="md_theme_on_background">#1B1E23</color>
     <color name="md_theme_surface">#FFFFFF</color>
-    <color name="md_theme_on_surface">#1C1B1F</color>
+    <color name="md_theme_on_surface">#1B1E23</color>
     <color name="md_theme_surface_container">#FFFFFF</color>
-    <color name="md_theme_surface_container_high">#EEF2F6</color>
-    <color name="md_theme_on_surface_variant">#49454F</color>
-    <color name="md_theme_outline">#CAC4D0</color>
-    <color name="md_theme_outline_variant">#E2E8F0</color>
+    <color name="md_theme_surface_container_high">#F4F6FA</color>
+    <color name="md_theme_on_surface_variant">#5F6672</color>
+    <color name="md_theme_outline">#C5CDD8</color>
+    <color name="md_theme_outline_variant">#E3E8F0</color>
+
+    <!-- 柔和填充井 / 选中浅底 / 拖拽条 -->
+    <color name="quiet_well">#F4F6FA</color>
+    <color name="quiet_row_selected">#ECF3FA</color>
+    <color name="quiet_drag_handle">#CFD6E0</color>
 
     <!-- 状态指示与扫码专属配色 -->
     <color name="qr_canvas_background">#FFFFFF</color>
     <color name="status_pill_background">#E8F5E9</color>
     <color name="status_pill_text">#2E7D32</color>
-
-    <!--
-      外观编辑器的色板。这些是用户挑定的绝对颜色,故意不在 values-night 里覆盖 ——
-      换到夜间模式不该悄悄改掉用户选好的卡片颜色。色板清单见 values/arrays.xml。
-    -->
-    <color name="swatch_transparent">#00000000</color>
-    <color name="swatch_black">#FF000000</color>
-    <color name="swatch_white">#FFFFFFFF</color>
-    <color name="swatch_paper">#FFE5E7EB</color>
-    <color name="swatch_mist">#FFF1F5F9</color>
-    <color name="swatch_cream">#FFFAF7F0</color>
-    <color name="swatch_ice">#FFE8F0FE</color>
-    <color name="swatch_mint">#FFE8F5E9</color>
-    <color name="swatch_sand">#FFFFF8E1</color>
-    <color name="swatch_slate">#FF4B5563</color>
-    <color name="swatch_ink">#FF1F2937</color>
-    <color name="swatch_navy">#FF0B2E59</color>
-    <color name="swatch_neu_blue">#FF003366</color>
-    <color name="swatch_forest">#FF14532D</color>
-    <color name="swatch_plum">#FF3B0764</color>
-    <color name="swatch_wine">#FF7F1D1D</color>
-    <color name="swatch_amber">#FFB45309</color>
+    <color name="error_pill_background">#FBEAE8</color>
+    <color name="error_pill_text">#B3261E</color>
 </resources>

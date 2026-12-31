@@ -36,11 +36,19 @@ sealed class QrFetchResult {
 class EcodeApiClient(private val client: OkHttpClient) {
 
     private val apiClient = client.newBuilder()
+        .followRedirects(false)
+        .followSslRedirects(false)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
     private val cas = CasAuthClient(client)
+
+    private sealed class FetchAttempt {
+        data class Ok(val result: QrFetchResult.Success) : FetchAttempt()
+        data object Unauthorized : FetchAttempt()
+        data object TransientFailure : FetchAttempt()
+    }
 
     companion object {
         private const val TAG = "EcodeApi"
@@ -49,19 +57,37 @@ class EcodeApiClient(private val client: OkHttpClient) {
 
     fun fetchQRCode(): QrFetchResult {
         return try {
-            tryFetch()?.let {
-                Log.d(TAG, "fetchQRCode: 首次请求成功")
-                return it
+            when (val first = tryFetch()) {
+                is FetchAttempt.Ok -> {
+                    Log.d(TAG, "fetchQRCode: 首次请求成功")
+                    return first.result
+                }
+                FetchAttempt.TransientFailure -> {
+                    Log.w(TAG, "fetchQRCode: 服务端异常或响应解析失败,归为临时网络错误(保留会话)")
+                    return QrFetchResult.NetworkError
+                }
+                FetchAttempt.Unauthorized -> Unit
             }
 
-            Log.w(TAG, "fetchQRCode: 首次请求失败(401/token过期),CASTGC 静默续期后重试")
-            if (!renewSession()) {
-                Log.e(TAG, "fetchQRCode: 静默续期失败(CASTGC失效),需重新登录")
-                return QrFetchResult.AuthExpired
+            Log.w(TAG, "fetchQRCode: 首次请求鉴权失败(401/重定向),CASTGC 静默续期后重试")
+            when (renewSession()) {
+                CasAuthClient.Establish.OK -> Unit
+                CasAuthClient.Establish.NO_TGT -> {
+                    Log.e(TAG, "fetchQRCode: 静默续期失败(CASTGC失效),需重新登录")
+                    return QrFetchResult.AuthExpired
+                }
+                CasAuthClient.Establish.ELSEWHERE -> {
+                    Log.w(TAG, "fetchQRCode: 静默续期落地异常(CAS故障或劫持),归为临时网络错误(保留会话)")
+                    return QrFetchResult.NetworkError
+                }
             }
 
             Log.d(TAG, "fetchQRCode: 续期成功,重试fetch")
-            tryFetch() ?: QrFetchResult.AuthExpired
+            when (val second = tryFetch()) {
+                is FetchAttempt.Ok -> second.result
+                FetchAttempt.Unauthorized -> QrFetchResult.AuthExpired
+                FetchAttempt.TransientFailure -> QrFetchResult.NetworkError
+            }
         } catch (e: IOException) {
             Log.w(TAG, "fetchQRCode: 网络异常", e)
             QrFetchResult.NetworkError
@@ -74,7 +100,7 @@ class EcodeApiClient(private val client: OkHttpClient) {
      * 用它当"登录是否真的成功"的判据,而不是看 cookie 在不在 —— SESSION 是约 100 天的持久
      * cookie,它还在完全不代表服务端还认它(2026-09 的无限闪屏就是拿它当成功的后果)。
      */
-    fun hasAuthenticatedSession(): Boolean = tryFetch() != null
+    fun hasAuthenticatedSession(): Boolean = tryFetch() is FetchAttempt.Ok
 
     /**
      * 靠共享 cookie 罐里活着的 CASTGC 换票,并跟随到 ecode 把票消费掉 —— 消费那一跳
@@ -84,11 +110,11 @@ class EcodeApiClient(private val client: OkHttpClient) {
      * (SESSION 是约 100 天的持久 cookie,在不在与服务端认不认它是两件事,见 AGENTS.md)。
      * 换票成功与否由调用方紧接着的那次重试拉码来判定,那才是真校验。
      */
-    private fun renewSession(): Boolean =
-        cas.establishSession(CasAuthClient.ECODE_ENTRY, ECODE_HOST) == CasAuthClient.Establish.OK
+    private fun renewSession(): CasAuthClient.Establish =
+        cas.establishSession(CasAuthClient.ECODE_ENTRY, ECODE_HOST)
 
-    /** 成功返回 Success;HTTP 非 200/解析失败返回 null(交给续期流程兜底);IOException 向上抛 */
-    private fun tryFetch(): QrFetchResult.Success? {
+    /** 区分鉴权失效(401/403/3xx)与服务端临时异常(5xx/解析失败),避免 5xx 误删有效 SESSION;IOException 向上抛 */
+    private fun tryFetch(): FetchAttempt {
         val xsrfToken = readXSRFToken()
         Log.d(TAG, "tryFetch: hasToken=${xsrfToken != null}")
 
@@ -102,34 +128,39 @@ class EcodeApiClient(private val client: OkHttpClient) {
             .get()
             .build()
 
-        val response = apiClient.newCall(request).execute()
-        Log.d(TAG, "tryFetch: HTTP ${response.code}")
+        return apiClient.newCall(request).execute().use { response ->
+            Log.d(TAG, "tryFetch: HTTP ${response.code}")
 
-        if (!response.isSuccessful) {
-            Log.w(TAG, "tryFetch失败: HTTP ${response.code}(会话失效或 token 缺失)")
-            return null
-        }
+            if (response.code == 401 || response.code == 403 || response.code in 300..399) {
+                Log.w(TAG, "tryFetch 鉴权失效: HTTP ${response.code}")
+                return@use FetchAttempt.Unauthorized
+            }
+            if (!response.isSuccessful) {
+                Log.w(TAG, "tryFetch 服务端异常: HTTP ${response.code}")
+                return@use FetchAttempt.TransientFailure
+            }
 
-        val body = response.body?.string()
-        if (body == null) {
-            Log.w(TAG, "tryFetch: response.body为空")
-            return null
-        }
+            val body = response.body?.string()
+            if (body == null) {
+                Log.w(TAG, "tryFetch: response.body为空")
+                return@use FetchAttempt.TransientFailure
+            }
 
-        try {
-            val attrs = JSONObject(body)
-                .getJSONArray("data")
-                .getJSONObject(0)
-                .getJSONObject("attributes")
-            val qrCode = attrs.getString("qrCode")
-            val invalidAtMs = attrs.optLong("qrInvalidTime", 0L)
-                .takeIf { it > 0 }
-                ?.let { toMs(it) }
-            Log.i(TAG, "二维码获取成功, invalidAtMs=$invalidAtMs")
-            return QrFetchResult.Success(qrCode, invalidAtMs)
-        } catch (e: Exception) {
-            Log.e(TAG, "JSON解析失败", e)
-            return null
+            try {
+                val attrs = JSONObject(body)
+                    .getJSONArray("data")
+                    .getJSONObject(0)
+                    .getJSONObject("attributes")
+                val qrCode = attrs.getString("qrCode")
+                val invalidAtMs = attrs.optLong("qrInvalidTime", 0L)
+                    .takeIf { it > 0 }
+                    ?.let { toMs(it) }
+                Log.i(TAG, "二维码获取成功, invalidAtMs=$invalidAtMs")
+                FetchAttempt.Ok(QrFetchResult.Success(qrCode, invalidAtMs))
+            } catch (e: Exception) {
+                Log.e(TAG, "JSON解析失败", e)
+                FetchAttempt.TransientFailure
+            }
         }
     }
 

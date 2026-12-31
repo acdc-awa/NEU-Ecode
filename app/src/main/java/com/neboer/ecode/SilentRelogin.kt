@@ -41,7 +41,8 @@ object SilentRelogin {
         // 但这一发不能半路丢掉 —— 丢掉就意味着"结局没记账 + 单飞位泄漏到超时",
         // 而账本错一次,熔断与冷却就都不可信了。整个流程本身是有界的(15–20s 超时)
         withContext(Dispatchers.IO + NonCancellable) {
-            when (SilentLogin.decide(context, store)) {
+            // 原子检查并占位:避免主界面/充值页并发进入时在 decide() 与 claim() 之间竞态重复提交账密
+            when (SilentLogin.tryClaim(context, store)) {
                 SilentLogin.Decision.ALLOW -> Unit
                 SilentLogin.Decision.NO_CREDENTIALS,
                 SilentLogin.Decision.IN_FLIGHT,
@@ -53,34 +54,38 @@ object SilentRelogin {
                 }
             }
 
-            val creds = store.load() ?: return@withContext SilentLoginOutcome.Unavailable
-            // 占位要在发请求之前:两个触发点同时进来时,后到的必须看到"已经有一发在跑"
-            SilentLogin.claim()
+            var recorded = false
+            try {
+                val creds = store.load() ?: return@withContext SilentLoginOutcome.Unavailable
 
-            val ecode = EcodeApiClient(AppHttp.client)
-            val outcome = try {
-                CasAuthClient(AppHttp.client).loginSilently(creds.username, creds.password) {
-                    // "成功"的定义是服务端还认这个会话,而不是本地 cookie 里有东西:
-                    // 一次真校验(qr-code 200),不续期也不改状态
-                    ecode.hasAuthenticatedSession()
+                val ecode = EcodeApiClient(AppHttp.client)
+                val outcome = try {
+                    CasAuthClient(AppHttp.client).loginSilently(creds.username, creds.password) {
+                        // "成功"的定义是服务端还认这个会话,而不是本地 cookie 里有东西:
+                        // 一次真校验(qr-code 200),不续期也不改状态
+                        ecode.hasAuthenticatedSession()
+                    }
+                } catch (e: IOException) {
+                    Log.w(TAG, "静默重登网络异常", e)
+                    SilentLoginOutcome.Error(e.javaClass.simpleName + ": " + (e.message ?: ""))
+                } catch (e: Exception) {
+                    // 解析/加解密等任何意外都不该穿透到界面
+                    Log.e(TAG, "静默重登异常", e)
+                    SilentLoginOutcome.Error(e.javaClass.simpleName)
                 }
-            } catch (e: IOException) {
-                Log.w(TAG, "静默重登网络异常", e)
-                SilentLoginOutcome.Error(e.javaClass.simpleName + ": " + (e.message ?: ""))
-            } catch (e: Exception) {
-                // 解析/加解密等任何意外都不该穿透到界面
-                Log.e(TAG, "静默重登异常", e)
-                SilentLoginOutcome.Error(e.javaClass.simpleName)
-            }
 
-            SilentLogin.record(context, outcome)
-            // 熔断即"这份账密已被服务端否定":只删密码、留下账号名,免得每次打开登录页
-            // 都把那个已知错误的密码预填回去,也免得它一直被重放
-            if (outcome == SilentLoginOutcome.Rejected && SilentLogin.disabled(context)) {
-                Log.w(TAG, "连续被拒已熔断,清除保存的密码(保留账号名用于预填)")
-                store.clearPassword()
+                SilentLogin.record(context, outcome)
+                recorded = true
+                // 熔断即"这份账密已被服务端否定":只删密码、留下账号名,免得每次打开登录页
+                // 都把那个已知错误的密码预填回去,也免得它一直被重放
+                if (outcome == SilentLoginOutcome.Rejected && SilentLogin.disabled(context)) {
+                    Log.w(TAG, "连续被拒已熔断,清除保存的密码(保留账号名用于预填)")
+                    store.clearPassword()
+                }
+                Log.i(TAG, "静默重登结束: ${SilentLogin.nameOf(outcome)}")
+                outcome
+            } finally {
+                if (!recorded) SilentLogin.release()
             }
-            Log.i(TAG, "静默重登结束: ${SilentLogin.nameOf(outcome)}")
-            outcome
         }
 }

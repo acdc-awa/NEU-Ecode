@@ -70,19 +70,35 @@ object SilentLogin {
      * 占住单飞位。必须在**发请求之前**调用:二维码循环与余额刷新可能同时判定会话失效,
      * 若两者都进到提交账密那一步,同一个账号会被并发提交两次——正是护栏要拦的事。
      */
+    @Synchronized
     fun claim() {
         inFlightAt = System.currentTimeMillis()
     }
 
     /** 释放单飞位(拿到结果、或登录页被销毁时) */
+    @Synchronized
     fun release() {
         inFlightAt = 0L
+    }
+
+    /**
+     * 原子检查并占住单飞位,消除 `decide()` 与 `claim()` 之间的 TOCTOU 竞态。
+     * 只有返回 [Decision.ALLOW] 时才真正占位,调用方须在结束时调用 [record] 或 [release]。
+     */
+    @Synchronized
+    fun tryClaim(context: Context, store: CredentialStore): Decision {
+        val decision = decide(context, store)
+        if (decision == Decision.ALLOW) {
+            claim()
+        }
+        return decision
     }
 
     /**
      * 是否有一次静默重登在跑。带超时自愈:万一把占位之后登录页没起来(进程被回收等),
      * 也不至于把功能永久卡在"冷却中"。
      */
+    @Synchronized
     private fun inFlight(): Boolean {
         val at = inFlightAt
         if (at == 0L) return false
@@ -99,6 +115,7 @@ object SilentLogin {
      * 风控的路径,所以由应用自己克制。用户手动的那些动作(登录页、设置页)不走这里,
      * 它们走的是"提交一份账密并当场看服务端怎么答",不需要也不该被冷却挡住。
      */
+    @Synchronized
     fun decide(context: Context, store: CredentialStore): Decision {
         if (inFlight()) return Decision.IN_FLIGHT
         if (!store.hasCredentials()) return Decision.NO_CREDENTIALS
@@ -112,8 +129,8 @@ object SilentLogin {
     fun disabled(context: Context): Boolean =
         prefs(context).getInt(KEY_REJECTIONS, 0) >= MAX_CONSECUTIVE_REJECTIONS
 
+    @Synchronized
     fun record(context: Context, outcome: SilentLoginOutcome) {
-        release()
         val p = prefs(context)
         val now = System.currentTimeMillis()
         val edit = p.edit()
@@ -139,6 +156,8 @@ object SilentLogin {
             SilentLoginOutcome.Unavailable -> Unit
         }
         edit.apply()
+        // 先写账本再释放单飞位,防止并发方在冷却写入前抢入 tryClaim()
+        release()
         Log.i(TAG, "静默重登结果: ${nameOf(outcome)}")
     }
 

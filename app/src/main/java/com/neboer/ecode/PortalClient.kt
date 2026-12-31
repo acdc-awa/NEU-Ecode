@@ -71,6 +71,26 @@ class PortalClient(
     /** 兑票结果:OK=门户会话已建立;AUTH_EXPIRED=CASTGC失效;FAILED=链路变化等其他原因 */
     private enum class EstablishResult { OK, AUTH_EXPIRED, FAILED }
 
+    private sealed class JsonResult {
+        data class Ok(val body: String) : JsonResult()
+        data object AuthRequired : JsonResult()
+        data object HttpError : JsonResult()
+    }
+
+    private sealed class CardFetch {
+        data class Success(val value: String) : CardFetch()
+        data object AuthExpired : CardFetch()
+        data object Failed : CardFetch()
+    }
+
+    private sealed class ItemLookup {
+        data class Found(val id: String) : ItemLookup()
+        data object AuthExpired : ItemLookup()
+        data object Failed : ItemLookup()
+    }
+
+    private enum class ProbeState { ALIVE, AUTH_EXPIRED, ERROR }
+
     /**
      * 兑票会改写 CK_LC/CK_VL 并消费票据,而余额刷新与前台保活可能同时触发,
      * 所以串行化"建立会话"这一段;读余额的快路径不需要它。
@@ -96,8 +116,11 @@ class PortalClient(
 
     override fun fetchBalance(): BalanceResult {
         return try {
-            fetchCardBalance()?.let { return BalanceResult.Success(it) }
-            ensureSessionAndFetch()
+            when (val first = fetchCardBalance()) {
+                is CardFetch.Success -> BalanceResult.Success(first.value)
+                CardFetch.Failed -> BalanceResult.Failed
+                CardFetch.AuthExpired -> ensureSessionAndFetch()
+            }
         } catch (e: IOException) {
             Log.w(TAG, "门户网络不可达", e)
             BalanceResult.NetworkUnreachable
@@ -114,24 +137,35 @@ class PortalClient(
      */
     fun keepSessionAlive(): Boolean {
         return try {
-            if (isCredentialAlive()) {
-                slideSessionWindow()
-                Log.d(TAG, "门户凭据仍有效,保活顺延 SESS_ID 窗口")
-                return true
+            when (probeCredential()) {
+                ProbeState.ALIVE -> {
+                    slideSessionWindow()
+                    Log.d(TAG, "门户凭据仍有效,保活顺延 SESS_ID 窗口")
+                    return true
+                }
+                ProbeState.ERROR -> {
+                    Log.w(TAG, "门户保活探针遇到临时错误,跳过本次重建")
+                    return false
+                }
+                ProbeState.AUTH_EXPIRED -> Unit
             }
             sessionLock.lock()
             try {
                 // 等锁期间余额流程可能已经重建好会话,再确认一次
-                if (isCredentialAlive()) {
-                    slideSessionWindow()
-                    return true
+                when (probeCredential()) {
+                    ProbeState.ALIVE -> {
+                        slideSessionWindow()
+                        return true
+                    }
+                    ProbeState.ERROR -> return false
+                    ProbeState.AUTH_EXPIRED -> Unit
                 }
                 if (!WebViewCookieJar.hasCastgc()) {
                     Log.w(TAG, "门户凭据已失效且 CASTGC 不在,需重新登录")
                     return false
                 }
                 Log.i(TAG, "门户凭据已失效,经cas_login兑票重建")
-                establishViaCas() == EstablishResult.OK && isCredentialAlive()
+                establishViaCas() == EstablishResult.OK && probeCredential() == ProbeState.ALIVE
             } finally {
                 sessionLock.unlock()
             }
@@ -148,19 +182,28 @@ class PortalClient(
      * 所以看状态码一律"成功";msg/index 更差,它对已登出作废的凭据也返回 e=0。
      * 两者都不能当探针,只有 items/detail 这类数据端点会真的校验(伪造或作废的凭据都返回 e=10013)。
      */
-    private fun isCredentialAlive(): Boolean = probeCredential().first == 0
-
-    /** 打一发 items 并回报 e 字段;-1 表示网络或解析失败。e=0 才是凭据有效 */
-    private fun probeCredential(): Pair<Int, String> {
-        val body = getJson(ITEMS_URL) ?: return -1 to "网络不可达"
-        return try {
-            val json = JSONObject(body)
-            json.optInt("e", -1) to json.optString("m")
-        } catch (e: Exception) {
-            Log.w(TAG, "items 响应解析失败: ${body.take(200)}", e)
-            -1 to "响应解析失败"
+    private fun probeCredential(): ProbeState {
+        return when (val res = getJson(ITEMS_URL)) {
+            JsonResult.AuthRequired -> ProbeState.AUTH_EXPIRED
+            JsonResult.HttpError -> ProbeState.ERROR
+            is JsonResult.Ok -> try {
+                val json = JSONObject(res.body)
+                val code = json.optInt("e", -1)
+                val msg = json.optString("m")
+                when {
+                    code == 0 -> ProbeState.ALIVE
+                    isPortalAuthError(code, msg) -> ProbeState.AUTH_EXPIRED
+                    else -> ProbeState.ERROR
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "items 响应解析失败: ${res.body.take(200)}", e)
+                ProbeState.ERROR
+            }
         }
     }
+
+    private fun isPortalAuthError(code: Int, message: String): Boolean =
+        code == 10013 || message.contains("登录")
 
     /** 只有 msg/index 会把 SESS_ID 重发成 Max-Age=86400;它不影响余额凭据,这里只是顺延窗口 */
     private fun slideSessionWindow() {
@@ -175,11 +218,17 @@ class PortalClient(
         sessionLock.lock()
         try {
             // 等锁期间保活流程可能已经重建好会话,先补一次余额
-            fetchCardBalance()?.let { return BalanceResult.Success(it) }
+            when (val retry = fetchCardBalance()) {
+                is CardFetch.Success -> return BalanceResult.Success(retry.value)
+                CardFetch.Failed -> return BalanceResult.Failed
+                CardFetch.AuthExpired -> Unit
+            }
             Log.i(TAG, "门户会话无效,经cas_login入口兑票建立会话(靠CASTGC静默换票)")
             return when (establishViaCas()) {
-                EstablishResult.OK ->
-                    fetchCardBalance()?.let { BalanceResult.Success(it) } ?: BalanceResult.Failed
+                EstablishResult.OK -> when (val after = fetchCardBalance()) {
+                    is CardFetch.Success -> BalanceResult.Success(after.value)
+                    CardFetch.AuthExpired, CardFetch.Failed -> BalanceResult.Failed
+                }
                 EstablishResult.AUTH_EXPIRED -> {
                     Log.w(TAG, "CASTGC 已失效(落回tpass登录页),无法静默恢复,需重新登录")
                     BalanceResult.SessionExpired
@@ -205,10 +254,10 @@ class PortalClient(
             CasAuthClient.Establish.OK -> {
                 followClient.newCall(
                     Request.Builder().url(PORTAL_HOME_URL).header("User-Agent", UserAgent.current).get().build()
-                ).execute().close()
+                ).execute().use { }
                 followClient.newCall(
                     Request.Builder().url(KEEPALIVE_URL).header("User-Agent", UserAgent.current).get().build()
-                ).execute().close()
+                ).execute().use { }
                 EstablishResult.OK
             }
             // 没有有效 TGT 时 CAS 会把 tpass 登录页直接返回,不再 302 出票
@@ -217,49 +266,71 @@ class PortalClient(
         }
     }
 
-    /** 返回 card.balance 的数值(如 "50.33");未登录/接口报错/结构变化返回 null */
-    private fun fetchCardBalance(): String? {
-        val id = findBalanceItemId() ?: return null
-        val body = getJson("$DETAIL_URL?id=$id") ?: return null
+    /** 区分凭据失效(AuthExpired)与服务端临时错误(Failed),避免门户 5xx 误报 SessionExpired */
+    private fun fetchCardBalance(): CardFetch {
+        val id = when (val lookup = findBalanceItemId()) {
+            is ItemLookup.Found -> lookup.id
+            ItemLookup.AuthExpired -> return CardFetch.AuthExpired
+            ItemLookup.Failed -> return CardFetch.Failed
+        }
+        val body = when (val res = getJson("$DETAIL_URL?id=$id")) {
+            is JsonResult.Ok -> res.body
+            JsonResult.AuthRequired -> return CardFetch.AuthExpired
+            JsonResult.HttpError -> return CardFetch.Failed
+        }
         return try {
             val json = JSONObject(body)
-            if (json.optInt("e", -1) != 0) {
-                Log.w(TAG, "detail接口报错: e=${json.optInt("e")} m=${json.optString("m")}")
-                return null
+            val code = json.optInt("e", -1)
+            val msg = json.optString("m")
+            if (code != 0) {
+                Log.w(TAG, "detail接口报错: e=$code m=$msg")
+                return if (isPortalAuthError(code, msg)) CardFetch.AuthExpired else CardFetch.Failed
             }
             val value = json.getJSONObject("d").getJSONObject("data").optString("value")
-            value.takeIf { it.isNotBlank() }?.also { Log.i(TAG, "门户余额获取成功: $it") }
+            if (value.isNotBlank()) {
+                Log.i(TAG, "门户余额获取成功: $value")
+                CardFetch.Success(value)
+            } else {
+                CardFetch.Failed
+            }
         } catch (e: Exception) {
             Log.w(TAG, "detail响应解析失败: ${body.take(200)}", e)
-            null
+            CardFetch.Failed
         }
     }
 
-    /** 从 items 列表按 key 找到余额条目的 id;未登录或结构变化返回 null */
-    private fun findBalanceItemId(): String? {
-        val body = getJson(ITEMS_URL) ?: return null
+    /** 从 items 列表按 key 找到余额条目的 id */
+    private fun findBalanceItemId(): ItemLookup {
+        val body = when (val res = getJson(ITEMS_URL)) {
+            is JsonResult.Ok -> res.body
+            JsonResult.AuthRequired -> return ItemLookup.AuthExpired
+            JsonResult.HttpError -> return ItemLookup.Failed
+        }
         return try {
             val json = JSONObject(body)
-            if (json.optInt("e", -1) != 0) {
-                Log.w(TAG, "items接口报错: e=${json.optInt("e")} m=${json.optString("m")}")
-                return null
+            val code = json.optInt("e", -1)
+            val msg = json.optString("m")
+            if (code != 0) {
+                Log.w(TAG, "items接口报错: e=$code m=$msg")
+                return if (isPortalAuthError(code, msg)) ItemLookup.AuthExpired else ItemLookup.Failed
             }
             val items = json.getJSONObject("d").getJSONArray("data")
             for (i in 0 until items.length()) {
                 val item = items.getJSONObject(i)
                 if (item.optString("key") == BALANCE_KEY) {
-                    return item.optString("id").takeIf { it.isNotEmpty() }
+                    val found = item.optString("id")
+                    if (found.isNotEmpty()) return ItemLookup.Found(found)
                 }
             }
             Log.w(TAG, "items中未找到key=$BALANCE_KEY (共${items.length()}条)")
-            null
+            ItemLookup.Failed
         } catch (e: Exception) {
             Log.w(TAG, "items响应解析失败: ${body.take(200)}", e)
-            null
+            ItemLookup.Failed
         }
     }
 
-    private fun getJson(url: String): String? {
+    private fun getJson(url: String): JsonResult {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", UserAgent.current)
@@ -268,9 +339,14 @@ class PortalClient(
             .header("X-Requested-With", "XMLRequest")
             .get()
             .build()
-        val response = apiClient.newCall(request).execute()
-        val body = response.body?.string()
-        Log.d(TAG, "GET $url → HTTP ${response.code}, ${body?.length ?: 0}字")
-        return if (response.isSuccessful) body else null
+        return apiClient.newCall(request).execute().use { response ->
+            if (response.code in 300..399 || response.code == 401 || response.code == 403) {
+                Log.d(TAG, "GET $url → HTTP ${response.code} (需重新鉴权)")
+                return@use JsonResult.AuthRequired
+            }
+            val body = response.body?.string()
+            Log.d(TAG, "GET $url → HTTP ${response.code}, ${body?.length ?: 0}字")
+            if (response.isSuccessful && body != null) JsonResult.Ok(body) else JsonResult.HttpError
+        }
     }
 }

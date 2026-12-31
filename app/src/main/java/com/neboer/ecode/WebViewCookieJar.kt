@@ -70,23 +70,25 @@ class WebViewCookieJar : CookieJar {
          * CookieManager,拿它当登录标记会长期为真。SESSION 只在 ecode 的登录/兑票流程中下发,
          * 匿名请求不会凭空得到它。
          */
-        fun hasEcodeSession(): Boolean {
-            return CookieManager.getInstance()
-                .getCookie(ECODE_API_URL)
-                ?.split(";")
-                ?.any { it.trim().startsWith("SESSION=", ignoreCase = true) } == true
-        }
+        fun hasEcodeSession(): Boolean = hasNonBlankCookie(ECODE_API_URL, "SESSION")
 
         /**
          * CAS 的 TGT 凭据是否还在。CASTGC 只在 WebView 输账密登录时签发(Max-Age=7200,2 小时),
          * 之后兑票不会续期,所以它一旦消失就只能重新登录——门户余额正是卡在这里。
          * 该 cookie 不是 HttpOnly,可以从 CookieManager 读到。
          */
-        fun hasCastgc(): Boolean {
+        fun hasCastgc(): Boolean = hasNonBlankCookie(CAS_TGC_URL, "CASTGC")
+
+        private fun hasNonBlankCookie(url: String, name: String): Boolean {
+            val prefix = "$name="
             return CookieManager.getInstance()
-                .getCookie(CAS_TGC_URL)
+                .getCookie(url)
                 ?.split(";")
-                ?.any { it.trim().startsWith("CASTGC=", ignoreCase = true) } == true
+                ?.any { part ->
+                    val trimmed = part.trim()
+                    trimmed.startsWith(prefix, ignoreCase = true) &&
+                        trimmed.substring(prefix.length).isNotBlank()
+                } == true
         }
     }
 }

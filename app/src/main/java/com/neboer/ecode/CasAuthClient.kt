@@ -3,6 +3,8 @@ package com.neboer.ecode
 import android.util.Base64
 import android.util.Log
 import okhttp3.FormBody
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -251,24 +253,30 @@ class CasAuthClient(private val client: OkHttpClient) {
      * (200 HTML)直接返回,不再 302 出票。
      */
     fun establishSession(entryUrl: String, expectedHost: String): Establish {
-        val response = follow.newCall(
+        return follow.newCall(
             Request.Builder().url(entryUrl).header("User-Agent", UserAgent.current).get().build()
-        ).execute()
-        val landed = response.request.url
-        response.close()
-        Log.d(TAG, "兑票落地 $landed (期望主机 $expectedHost)")
-        return when (landed.host) {
-            expectedHost -> Establish.OK
-            CAS_HOST -> Establish.NO_TGT
-            else -> Establish.ELSEWHERE
+        ).execute().use { response ->
+            val landed = response.request.url
+            Log.d(TAG, "兑票落地 $landed (HTTP ${response.code}, 期望主机 $expectedHost)")
+            when {
+                landed.host == expectedHost -> Establish.OK
+                // 真正的无 TGT 是 CAS 返回 200 登录页 HTML;5xx 属于服务端故障,不该误判为 TGT 过期
+                landed.host == CAS_HOST && response.code == 200 -> Establish.NO_TGT
+                else -> Establish.ELSEWHERE
+            }
         }
     }
 
     /** 跟随 302 的 Location 把票交给服务端消费(失败只记日志:后续的 verify 会给出结论) */
     private fun followTicket(location: String) {
+        val url = location.toHttpUrlOrNull()
+        if (url == null) {
+            Log.w(TAG, "兑票链 URL 无效,跳过跟随: ${location.take(160)}")
+            return
+        }
         try {
             follow.newCall(
-                Request.Builder().url(location).header("User-Agent", UserAgent.current).get().build()
+                Request.Builder().url(url).header("User-Agent", UserAgent.current).get().build()
             ).execute().use { resp ->
                 Log.d(TAG, "兑票链落地: ${resp.request.url}(HTTP ${resp.code})")
             }
@@ -289,8 +297,11 @@ class CasAuthClient(private val client: OkHttpClient) {
     fun fetchLoginForm(): CasFormLoad {
         val (code, location, html) = get(ECODE_ENTRY, noRedirect)
         if (code in 300..399) {
-            return if (location == null) CasFormLoad.Failed("$code 但没有 Location")
-            else CasFormLoad.Redirected(location)
+            return when {
+                location == null -> CasFormLoad.Failed("$code 但没有有效的 Location")
+                isTicketUrl(location) -> CasFormLoad.Redirected(location)
+                else -> CasFormLoad.Failed("$code 重定向但未下发票据: ${location.take(160)}")
+            }
         }
         if (code != 200) return CasFormLoad.Failed("登录页返回 HTTP $code")
 
@@ -405,9 +416,9 @@ class CasAuthClient(private val client: OkHttpClient) {
     /** 提交后的判定顺序:先票,再二验页,最后登录页(带不带错误文案) */
     private fun classify(code: Int, location: String?, html: String): CasStep {
         if (code in 300..399) {
-            if (location == null) return CasStep.Unclear("$code 但没有 Location")
+            if (location == null) return CasStep.Unclear("$code 但没有有效的 Location")
             return when {
-                location.contains("ticket=ST-", ignoreCase = true) -> CasStep.Ticket(location)
+                isTicketUrl(location) -> CasStep.Ticket(location)
                 location.contains(LOGIN_PATH) -> CasStep.BadCredentials(null)
                 else -> CasStep.Unclear("$code 重定向到非登录页且不带 ticket: ${location.take(160)}")
             }
@@ -418,11 +429,23 @@ class CasAuthClient(private val client: OkHttpClient) {
             return CasStep.SecondFactor(parseSecondFactor(html))
         }
         if (html.contains("id=\"loginForm\"")) {
-            // 登录页有可见的错误提示才是"账密不对";没有文案的多半是校验码/风控,
-            // 但那两种我们都不该计进熔断,所以这里如实返回 null 文案
+            // 错误文案提取失败时返回 null(由界面退回通用文案);静默路径仍按 Rejected 计入熔断,
+            // 宁可保守停手也绝不在提取失灵时拿错密码反复撞锁号
             return CasStep.BadCredentials(visibleErrorText(html))
         }
         return CasStep.Unclear("200 但既不认识二验页也不认识登录页(${html.length} 字节)")
+    }
+
+    private fun isTicketUrl(url: String): Boolean {
+        val parsed = url.toHttpUrlOrNull() ?: return false
+        return parsed.queryParameter("ticket")?.startsWith("ST-", ignoreCase = true) == true
+    }
+
+    private fun resolveLocation(base: HttpUrl, raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        return base.resolve(raw)?.toString().also {
+            if (it == null) Log.w(TAG, "无法解析 Location: ${raw.take(160)}")
+        }
     }
 
     private fun parseSecondFactor(html: String): CasSecondFactorForm {
@@ -505,7 +528,7 @@ class CasAuthClient(private val client: OkHttpClient) {
         val builder = Request.Builder().url(url)
         navHeaders(builder, Kind.DOCUMENT, referer)
         return http.newCall(builder.get().build()).execute().use { resp ->
-            Triple(resp.code, resp.header("Location"), resp.body?.string().orEmpty())
+            Triple(resp.code, resolveLocation(resp.request.url, resp.header("Location")), resp.body?.string().orEmpty())
         }
     }
 
@@ -516,7 +539,7 @@ class CasAuthClient(private val client: OkHttpClient) {
         builder.header("Origin", CAS_ORIGIN)
         builder.post(body)
         return noRedirect.newCall(builder.build()).execute().use { resp ->
-            Triple(resp.code, resp.header("Location"), resp.body?.string().orEmpty())
+            Triple(resp.code, resolveLocation(resp.request.url, resp.header("Location")), resp.body?.string().orEmpty())
         }
     }
 }

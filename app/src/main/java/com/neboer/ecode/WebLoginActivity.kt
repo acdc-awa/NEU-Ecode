@@ -189,6 +189,7 @@ class WebLoginActivity : AppCompatActivity() {
     private fun onLoggedIn() {
         loggedIn = true
         mainHandler.removeCallbacks(pollRunnable)
+        CookieManager.getInstance().flush()
 
         Log.i(TAG, "登录成功(真校验通过:qr-code 200),CLEAR_TOP回主界面自动刷新")
         cardLoginStatus.visibility = View.VISIBLE
